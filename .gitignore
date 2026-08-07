@@ -53,3 +53,5 @@ tests/
 /.vs
 .claude
 __pycache__
+_test
+*.patch
