@@ -1,5 +1,7 @@
 ## Our buildserver is currently running on: ##
 
+* [e2egl / GLES OSD backend](README.e2egl.md)
+
 > Ubuntu 24.04.4 (GNU/Linux 6.8.0-111-generic x86_64)
 
 ## minimum hardware requirement : ##
