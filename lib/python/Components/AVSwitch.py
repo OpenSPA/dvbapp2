@@ -2,9 +2,9 @@ from os import W_OK, access
 from os.path import exists, join
 from time import sleep
 
-from enigma import eAVControl, getDesktop, getGraphicsInfo, gMainDC
+from enigma import eAVControl, gMainDC, getDesktop, getGraphicsInfo
 
-from Components.config import ConfigBoolean, ConfigEnableDisable, ConfigInteger, ConfigNothing, ConfigOnOff, ConfigSelection, ConfigSelectionInteger, ConfigSelectionNumber, ConfigSlider, ConfigSubDict, ConfigSubsection, ConfigText, ConfigYesNo, NoSave, config
+from Components.config import ConfigBoolean, ConfigEnableDisable, ConfigInteger, ConfigNothing, ConfigOnOff, ConfigSelection, ConfigSelectionInteger, ConfigSelectionNumber, ConfigSlider, ConfigSubDict, ConfigSubsection, ConfigText, ConfigYesNo, NoSave, config, configfile
 from Components.SystemInfo import BoxInfo
 from Tools.CList import CList
 from Tools.Directories import fileReadLine, fileWriteLine
@@ -282,6 +282,7 @@ def InitAVSwitch():
 	config.av.policy_169.addNotifier(avSwitch.setPolicy169)
 	config.osd = ConfigSubsection()
 	config.osd.language = ConfigText(default=config.misc.locale.value)
+	config.osd.calibrationResolution = ConfigText(default="")
 	if useOSDPositionAxis():
 		axis = eAVControl.getInstance().getOSDAxis() if getGraphicsInfo().get("backend", "") == "e2egl" else avSwitch.getWindowsAxis()
 		limits = [int(x) for x in axis.split()]
@@ -1278,6 +1279,30 @@ class AVSwitchBase:
 			eAVControl.getInstance().setMatchedVideoMode(target, frameRate in (23976, 29970, 59940))
 			return True
 		return False
+
+	def updateOSDCalibration(self):
+		size = getDesktop(0).size()
+		resolution = f"{size.width()}x{size.height()}"
+		previousResolution = config.osd.calibrationResolution.value
+		if previousResolution != resolution:
+			if previousResolution:
+				useAxis = useOSDPositionAxis()
+				if useAxis:
+					axis = eAVControl.getInstance().getOSDAxis() if getGraphicsInfo().get("backend", "") == "e2egl" else self.getWindowsAxis()
+					limits = [int(x) for x in axis.split()]
+				else:
+					limits = (0, 0, 720, 576)
+				positionConfig = (config.osd.dst_left, config.osd.dst_top, config.osd.dst_width, config.osd.dst_height)
+				for configElement, default in zip(positionConfig, limits):
+					if useAxis:
+						configElement.setChoices(default=default, first=default - 255, last=default + 255)
+					configElement.setValue(default)
+					configElement.save()
+				print(f"[AVSwitch] Reset OSD calibration after GUI resolution change from {previousResolution} to {resolution}.")
+			# Adopt existing calibration on first use; subsequent resolution changes reset it.
+			config.osd.calibrationResolution.value = resolution
+			config.osd.calibrationResolution.save()
+			configfile.save()
 
 	def setMode(self, port, mode, rate, force=None):
 		print(f"[AVSwitch] Setting mode for port '{port}', mode '{mode}', rate '{rate}'.")
