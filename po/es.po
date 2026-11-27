@@ -13,6 +13,15 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: Poedit 3.4.4\n"
 
+msgid "HDMI audio output"
+msgstr "Salida de audio HDMI"
+
+msgid "Switch off HDMI sound when listening through an optical receiver."
+msgstr "Desactiva el sonido HDMI al escuchar a través de un receptor óptico."
+
+msgid "The running image slot could not be identified. Nothing was flashed."
+msgstr "No se ha podido identificar la ranura de la imagen en ejecución. No se ha flasheado nada."
+
 msgctxt "Text list separator"
 msgid ", "
 msgstr ", "
