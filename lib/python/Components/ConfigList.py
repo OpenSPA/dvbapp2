@@ -367,6 +367,9 @@ class ConfigListScreen:
 					showVirtualKeyBoard(False)
 				if isinstance(currentConfig, ConfigNumber):
 					showVirtualKeyBoard(False)
+				# OpenSPA [norhap] Show description of the current item in config list.
+				if "description" in self:
+					self["description"].text = self.getCurrentDescription()
 
 	def showHelpWindow(self):
 		self.displayHelp(True)
