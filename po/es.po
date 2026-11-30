@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 20:13+0100\n"
+"POT-Creation-Date: 2026-11-29 19:11+0100\n"
 "PO-Revision-Date: 2026-10-24 21:10+0200\n"
 "Last-Translator: OpenSPA <openspateam@gmail.com>\n"
 "Language-Team: Spanish\n"
@@ -3763,6 +3763,9 @@ msgstr "Los cambios requieren que se reinicie el sistema para surtir efecto.\n¿
 
 msgid "Channel"
 msgstr "Canal"
+
+msgid "Channel %d is not a valid channel!"
+msgstr "¡El canal %d no es un canal válido!"
 
 msgid "CHANNEL +/-"
 msgstr "CANAL +/-"
