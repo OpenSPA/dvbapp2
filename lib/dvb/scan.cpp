@@ -1846,16 +1846,9 @@ void eDVBScan::insertInto(iDVBChannelList *db, bool backgroundscanresult)
 				eDebug("[eDVBScan] failed to find bouquet root for '%s'!", bouquetname.c_str());
 				continue;
 			}
-			if (std::find(root->m_services.begin(), root->m_services.end(), bouquetref) == root->m_services.end())
-			{
-				root->m_services.push_back(bouquetref);
-				root->flushChanges();
-			}
-
 			eBouquet *bouquet = NULL;
-			if (db->getBouquet(bouquetref, bouquet) || !bouquet)
+			if (db->getBouquet(bouquetref, bouquet) || !bouquet || bouquet->m_filename.empty())
 			{
-				/* Loading also registers a new bouquet in the database. */
 				eDVBDB::getInstance()->loadBouquet(bouquetname.c_str());
 				db->getBouquet(bouquetref, bouquet);
 			}
@@ -1876,7 +1869,21 @@ void eDVBScan::insertInto(iDVBChannelList *db, bool backgroundscanresult)
 				if (radioService == radio)
 					bouquet->m_services.push_back(*service);
 			}
-			bouquet->flushChanges();
+			/* [norhap] unlink and rename Last Scanned */
+			if (bouquet->flushChanges())
+			{
+				eDebug("[eDVBScan] failed to write '%s'!", bouquetname.c_str());
+				continue;
+			}
+			if (std::find(root->m_services.begin(), root->m_services.end(), bouquetref) == root->m_services.end())
+			{
+				root->m_services.push_back(bouquetref);
+				if (root->flushChanges())
+				{
+					root->m_services.pop_back();
+					eDebug("[eDVBScan] failed to link '%s'!", bouquetname.c_str());
+				}
+			}
 		}
 		eDVBDB::getInstance()->renumberBouquet();
 

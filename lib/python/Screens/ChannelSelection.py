@@ -379,15 +379,17 @@ class ChannelSelectionBase(Screen):
 			self.bouquet_root = eServiceReference(multibouquet_radio_ref if config.usage.multibouquet.value else singlebouquet_radio_ref)
 		self.service_types = self.service_types_ref.toString()
 		self.bouquet_rootstr = self.bouquet_root.toString()
-		for ext in ("tv", "radio"):  # OpenSPA [norhap] translate Favourites Bouquet.
-			path_favourites = f"/etc/enigma2/userbouquet.favourites.{ext}"
-			if exists(path_favourites):
-				with open(path_favourites, "r") as fr:
-					favourites_content = fr.read()
-				if _("Favourites") not in favourites_content:
-					with open(path_favourites, "w") as fw:
-						fw.write(favourites_content.replace("Favourites", _("Favourites")))
-					eDVBDB.getInstance().reloadBouquets()
+		favouritesName = _("Favourites")
+		if favouritesName != "Favourites":
+			serviceHandler = eServiceCenter.getInstance()
+			for ref in (singlebouquet_tv_ref, singlebouquet_radio_ref):
+				info = serviceHandler.info(ref)
+				name = info.getName(ref) if info else ""
+				if name in ("Favourites", "Favourites (TV)", "Favourites (Radio)"):
+					bouquet = serviceHandler.list(ref)
+					mutableBouquet = bouquet and bouquet.startEdit()
+					if not mutableBouquet or mutableBouquet.setListName(name.replace("Favourites", favouritesName, 1)) or mutableBouquet.flushChanges():
+						print(f"[ChannelSelection] Unable to translate the favourites bouquet '{ref.getPath()}'.")
 
 	def buildTitle(self):
 		mode = _("TV") if self.mode == MODE_TV else _("Radio")

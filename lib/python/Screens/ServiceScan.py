@@ -1,4 +1,4 @@
-from enigma import eComponentScan, eServiceReference, eTimer, iDVBFrontend, eDVBDB
+from enigma import eComponentScan, eServiceCenter, eServiceReference, eTimer, iDVBFrontend
 from os.path import exists
 
 from Components.ActionMap import HelpableActionMap
@@ -440,19 +440,18 @@ class ServiceScan(Screen):
 		# 	self.session.nav.playService(self.currentServiceRef)
 		# except Exception:
 		# 	pass
-		if self.currentInfobar.__class__.__name__ == "InfoBar":
-			self.close(returnValue)
-		self.close(returnValue)
-		if exists(str(self.bouquetLastScanned)) or config.misc.firstrun.value:  # [norhap][OpenSPA]
-			for ext in ("tv", "radio"):
+		if self.state == self.DONE or config.misc.firstrun.value:
+			lastScannedName = _("Last Scanned")
+			serviceCenter = eServiceCenter.getInstance()
+			for ext, types in (("tv", service_types_tv_ref), ("radio", service_types_radio_ref)):
 				path = f"/etc/enigma2/userbouquet.LastScanned.{ext}"
 				if exists(path):
-					with open(path, "r") as fr:
-						lastscanned_content = fr.read()
-					if _("Last Scanned") not in lastscanned_content:
-						with open(path, "w") as fw:
-							fw.write(lastscanned_content.replace("Last Scanned", _("Last Scanned")))
-			eDVBDB.getInstance().reloadBouquets()
+					ref = serviceRefAppendPath(types, f' FROM BOUQUET "userbouquet.LastScanned.{ext}" ORDER BY bouquet')
+					bouquet = serviceCenter.list(ref)
+					mutableBouquet = bouquet and bouquet.startEdit()
+					if not mutableBouquet or mutableBouquet.setListName(lastScannedName) or mutableBouquet.flushChanges():
+						print(f"[ServiceScan] Unable to update the name of '{path}'.")
+		self.close(returnValue)
 
 	def keySave(self):
 		if self.currentInfobar.__class__.__name__ == "InfoBar":
