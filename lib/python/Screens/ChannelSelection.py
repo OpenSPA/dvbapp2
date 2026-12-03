@@ -926,8 +926,7 @@ class ChannelSelectionEdit:
 		if cur and cur.valid():
 			name = eServiceCenter.getInstance().info(cur).getName(cur) or ServiceReference(cur).getServiceName() or ""
 			name = name.replace("\xc2\x86", "").replace("\xc2\x87", "")
-			if name == _("Last Scanned"):  # [norhap][OpenSPA]
-				from os.path import exists  # noqa: E402
+			if name == _("Last Scanned"):  # OpenSPA [norhap] unlink and rename Last Scanned
 				lastscanned = "/etc/enigma2/userbouquet.LastScanned.tv"
 				rename_lastscan = "/etc/enigma2/userbouquet.lastscanned1.tv"
 				nameuserbouquet = "lastscanned1"
