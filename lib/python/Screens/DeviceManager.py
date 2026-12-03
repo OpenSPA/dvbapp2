@@ -1032,6 +1032,9 @@ class DeviceManagerMountPoints(Setup):
 				print(f"[DeviceManager] mount failed / RC:{retVal}")
 				if config.crash.debugStorage.value:
 					print(data)
+			if not hasattr(self, "session"):  # The mount completed after the screen was closed.
+				harddiskmanager.refreshMountPoints()
+				return
 			needReboot = False
 			# isMounted = current[5]
 			# mountp = current[3]
@@ -1051,6 +1054,8 @@ class DeviceManagerMountPoints(Setup):
 			cleanMediaDirs()
 			harddiskmanager.refreshMountPoints()
 			self.close(needReboot)
+		if self.console.appContainers:
+			return
 		mountPoints = []
 		for index, device in enumerate(self.devices):
 			if self.mountPoints[index].value:

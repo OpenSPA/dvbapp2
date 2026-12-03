@@ -502,6 +502,8 @@ class KexecInit(Screen):
 		Console().ePopen("/sbin/blkid | grep " + "/dev/" + self.hdd[0], self.KexecMountRet)
 
 	def KexecMountRet(self, result=None, retval=None, extra_args=None):
+		if not hasattr(self, "session"):
+			return
 		device_uuid = "UUID=" + result.split("UUID=")[1].split(" ")[0].replace('"', '')
 		MultiBoot.KexecUSBslots(self.model[2:], device_uuid)
 		self.session.open(TryQuitMainloop, 2)
@@ -1136,6 +1138,8 @@ class ChkrootSlotManager(Setup):
 						return token[len(mode):]
 				return None
 
+			if not hasattr(self, "session"):
+				return
 			print(f"[ChkrootSlotManager] readDevicesCallback DEBUG: retVal={retVal}, output='{output}'.")
 			mtdblack = BoxInfo.getItem("mtdblack") or ""
 			blacklist = mtdblack.strip().split()
@@ -1319,6 +1323,8 @@ class UBISlotManager(Setup):
 						return token[len(mode):]
 				return None
 
+			if not hasattr(self, "session"):
+				return
 			print(f"[UBISlotManager] readDevicesCallback DEBUG: retVal={retVal}, output='{output}'.")
 			mtdblack = BoxInfo.getItem("mtdblack") or ""
 			blacklist = mtdblack.strip().split()
