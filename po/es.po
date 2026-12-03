@@ -5253,6 +5253,9 @@ msgstr "No se pudo grabar debido al servicio inválido %s"
 msgid "Could not save configuration file %s!"
 msgstr "¡No se pudo guardar el archivo de configuración %s!"
 
+msgid "Could not save the channel list. Check the free space in internal storage."
+msgstr "No se pudo guardar la lista de canales. Comprueba el espacio libre en el almacenamiento interno."
+
 msgid "Could not verify the saved Wi-Fi network.\n\nDo you want to change the settings again?"
 msgstr "No se pudo verificar la red Wi-Fi guardada.\n\n¿Desea cambiar la configuración nuevamente?"
 
@@ -13236,6 +13239,9 @@ msgstr "Paquetes Multimedia"
 
 msgid "Multiple service support"
 msgstr "Soporte de canales múltiples"
+
+msgid "Multiple transponders"
+msgstr "Múltiples transpondedores"
 
 msgid "Multisat"
 msgstr "Multisat"

@@ -4849,6 +4849,9 @@ msgstr ""
 msgid "Could not save configuration file %s!"
 msgstr ""
 
+msgid "Could not save the channel list. Check the free space in internal storage."
+msgstr ""
+
 msgid ""
 "Could not verify the saved Wi-Fi network.\n"
 "\n"
@@ -12255,6 +12258,9 @@ msgid "Multimedia Packages"
 msgstr ""
 
 msgid "Multiple service support"
+msgstr ""
+
+msgid "Multiple transponders"
 msgstr ""
 
 msgid "Multisat"
