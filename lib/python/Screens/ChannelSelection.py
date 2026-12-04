@@ -1279,7 +1279,7 @@ class ChannelSelectionEdit:
 					if self.movemode and (self.isBasePathEqual(self.bouquet_root) or "userbouquet." in ref.toString()):
 						self.toggleMoveMarked()
 					elif (ref.flags & eServiceReference.flagDirectory) == eServiceReference.flagDirectory:
-						if parentalControl.isServicePlayable(ref, self.bouquetParentalControlCallback, self.session):
+						if parentalControl.isServicePlayable(ref, boundFunction(self.bouquetParentalControlCallback, self.servicePath[:]), self.session):
 							self.enterPath(ref)
 							self.gotoCurrentServiceOrProvider(ref)
 					elif self.bouquet_mark_edit != EDIT_OFF:
@@ -2674,7 +2674,7 @@ class ChannelSelection(ChannelSelectionBase, ChannelSelectionEdit, ChannelSelect
 			self["key_info"].setText(_("INFO"))
 			if self.isSubservices(ref):
 				self.enterSubservices()
-			elif parentalControl.isServicePlayable(ref, self.bouquetParentalControlCallback, self.session):
+			elif parentalControl.isServicePlayable(ref, boundFunction(self.bouquetParentalControlCallback, self.servicePath[:]), self.session):
 				self.enterPath(ref)
 				self.gotoCurrentServiceOrProvider(ref)
 		elif self.bouquet_mark_edit != EDIT_OFF:
@@ -2698,7 +2698,8 @@ class ChannelSelection(ChannelSelectionBase, ChannelSelectionEdit, ChannelSelect
 					self["key_info"].setText(_("INFO"))
 					self.close(ref)
 
-	def bouquetParentalControlCallback(self, ref, forceRestart=False):  # 'forceRestart' is used in ParentalControl
+	def bouquetParentalControlCallback(self, servicePath, ref, forceRestart=False):  # 'forceRestart' is used in ParentalControl
+		self.servicePath[:] = servicePath  # The PIN check reloads the list (restoreRoot), go back to the path the bouquet was selected from.
 		self.enterPath(ref)
 		self.gotoCurrentServiceOrProvider(ref)
 
