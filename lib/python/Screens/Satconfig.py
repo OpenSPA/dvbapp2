@@ -1385,7 +1385,7 @@ class NimSetup(Screen, ConfigListScreen, ServiceStopScreen):
 		# their menu gating and position list in sync when a tuner is changed
 		# without requiring an Enigma2 restart.
 		from Components.RTLSDR import updateDABBoxInfo
-		updateDABBoxInfo()
+		updateDABBoxInfo(refreshUSB=False)
 
 	def cancelConfirm(self, result):
 		if not result:
