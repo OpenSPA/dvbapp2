@@ -786,6 +786,15 @@ class FlashImage(Screen):
 			else:
 				mtdKernel = BoxInfo.getItem("mtdkernel")
 				mtdRootFS = BoxInfo.getItem("mtdrootfs")
+				if BoxInfo.getItem("DreamOneTwo"):
+					try:
+						with open("/proc/cmdline") as fd:
+							for arg in fd.read().split():
+								if arg.startswith("root=/dev/mmcblk1p"):
+									mtdRootFS = arg[len("root=/dev/"):]
+									break
+					except OSError:
+						pass
 			sharedKernel = rootSubDir and any("kernelpolicy=slot1" in x.split() for x in bootSlots[self.slotCode].get("cmdline", {}).values())
 			if sharedKernel and (not currentSlot or not currentSlot.isdecimal() or not 1 <= int(currentSlot) <= 32):
 				self.session.openWithCallback(self.keyCancel, MessageBox, _("The running image slot could not be identified. Nothing was flashed."), type=MessageBox.TYPE_ERROR, windowTitle=self.getTitle())
@@ -798,9 +807,9 @@ class FlashImage(Screen):
 			elif BoxInfo.getItem("HasKexecMultiboot") and "mmcblk" not in mtdRootFS:
 				cmdArgs = ["-r%s" % mtdRootFS, "-k", "-s%s/linuxrootfs" % BoxInfo.getItem("model")[2:], "-m%s" % self.slotCode]
 			#########################################################################
-			elif BoxInfo.getItem("model") in ("dreamone", "dreamtwo") and not BoxInfo.getItem("HasGPT"):  # Temp solution ofgwrite auto detection not ready.
+			elif BoxInfo.getItem("DreamOneTwo") and not BoxInfo.getItem("HasGPT"):  # Temp solution ofgwrite auto detection not ready.
 				cmdArgs = ["-r%s" % mtdRootFS, "-k%s" % mtdKernel]
-			elif BoxInfo.getItem("model") in ("dreamone", "dreamtwo") and BoxInfo.getItem("HasGPT"):  # Temp solution ofgwrite auto detection not ready.
+			elif BoxInfo.getItem("DreamOneTwo") and BoxInfo.getItem("HasGPT"):  # Temp solution ofgwrite auto detection not ready.
 				cmdArgs = ["-r%s" % mtdRootFS, "-a"]
 			elif BoxInfo.getItem("model") in ("dm820", "dm7080"):
 				if rootSubDir is None:
@@ -840,7 +849,7 @@ class FlashImage(Screen):
 		self.containerOFGWrite = None
 		if retVal == 0:
 			slotCode = getattr(self, "slotCode", None)
-			if slotCode and ((BoxInfo.getItem("model") in ("dreamone", "dreamtwo") and BoxInfo.getItem("HasGPT")) or any("kernelpolicy=slot1" in x.split() for x in (MultiBoot.getBootSlots() or {}).get(slotCode, {}).get("cmdline", {}).values())):
+			if slotCode and ((BoxInfo.getItem("DreamOneTwo") and BoxInfo.getItem("HasGPT")) or any("kernelpolicy=slot1" in x.split() for x in (MultiBoot.getBootSlots() or {}).get(slotCode, {}).get("cmdline", {}).values())):
 				MultiBoot.updateDreamBootSection(slotCode)
 			self["header"].setText(_("Flashing image successful"))
 			self["summary_header"].setText(self["header"].getText())
