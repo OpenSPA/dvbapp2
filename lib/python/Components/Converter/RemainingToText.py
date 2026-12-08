@@ -3,6 +3,7 @@ from time import localtime, strftime
 from Components.config import config
 from Components.Element import cached
 from Components.Converter.Converter import Converter
+from Components.Converter.EventInfo import EventInfo
 from Components.Converter.Poll import Poll
 
 
@@ -57,32 +58,31 @@ class RemainingToText(Converter, Poll):
 			duration = 0
 			elapsed = 0
 			remaining = 0
+			isOSD = self.token in (self.DEFAULT, self.WITH_SECONDS, self.NO_SECONDS, self.IN_SECONDS, self.PERCENTAGE, self.ONLY_MINUTE, self.ONLY_MINUTE2)
+			sourceMode = config.usage.swap_time_remaining_on_osd.value if isOSD else config.usage.swap_time_remaining_on_vfd.value
+			# The source and renderer may use independently configured OSD/VFD modes.
+			if isinstance(self.source, EventInfo):
+				if self.source.token in (self.source.REMAINING, self.source.ELAPSED):
+					sourceMode = config.usage.swap_time_remaining_on_osd.value
+				elif self.source.token in (self.source.REMAINING_VFD, self.source.ELAPSED_VFD):
+					sourceMode = config.usage.swap_time_remaining_on_vfd.value
 			# print(f"[RemainingToText] DEBUG: sourceTime={sourceTime}.")
-			if str(sourceTime[1]) != "None":
-				if self.token in (self.DEFAULT, self.WITH_SECONDS, self.NO_SECONDS, self.IN_SECONDS, self.PERCENTAGE, self.ONLY_MINUTE, self.ONLY_MINUTE2):
-					match config.usage.swap_time_remaining_on_osd.value:
-						case "0":
-							duration, remaining = sourceTime
-						case "1":
-							duration, elapsed = sourceTime
-						case "2":
-							duration, elapsed, remaining = sourceTime
-						case "3":
-							duration, remaining, elapsed = sourceTime
-				else:
-					match config.usage.swap_time_remaining_on_vfd.value:
-						case "0":
-							duration, remaining = sourceTime
-						case "1":
-							duration, elapsed = sourceTime
-						case "2":
-							duration, elapsed, remaining = sourceTime
-						case "3":
-							duration, remaining, elapsed = sourceTime
+			if sourceTime[1] is not None:
+				match sourceMode:
+					case "0":
+						duration, remaining = sourceTime
+						elapsed = duration - remaining
+					case "1":
+						duration, elapsed = sourceTime
+						remaining = duration - elapsed
+					case "2":
+						duration, elapsed, remaining = sourceTime
+					case "3":
+						duration, remaining, elapsed = sourceTime
 			else:
 				duration, remaining = sourceTime
 			signDuration = ""
-			if self.token in (self.DEFAULT, self.WITH_SECONDS, self.NO_SECONDS, self.IN_SECONDS, self.PERCENTAGE, self.ONLY_MINUTE, self.ONLY_MINUTE2):
+			if isOSD:
 				if config.usage.elapsed_time_positive_osd.value:
 					signElapsed = "+"
 					signRemaining = "-"
@@ -318,7 +318,7 @@ class RemainingToText(Converter, Poll):
 										"1": f"{signElapsed}{elapsed // 3600}:{elapsed % 3600 // 60:02d}:{elapsed % 60:02d}",  # Elapsed
 										"2": f"{signElapsed}{elapsed // 3600}:{elapsed % 3600 // 60:02d}:{elapsed % 60:02d}  {signRemaining}{remaining // 3600}:{remaining % 3600 // 60:02d}:{remaining % 60:02d}",  # Elapsed & Remaining
 										"3": f"{signRemaining}{remaining // 3600}:{remaining % 3600 // 60:02d}:{remaining % 60:02d}  {signElapsed}{elapsed // 3600}:{elapsed % 3600 // 60:02d}:{elapsed % 60:02d}"  # Remaining & Elapsed
-									}.get(config.usage.swap_time_remaining_on_osd.value, f"{signRemaining}{remaining // 3600}:{remaining % 3600 // 60:02d}:{remaining % 60:02d}")
+									}.get(config.usage.swap_time_remaining_on_vfd.value, f"{signRemaining}{remaining // 3600}:{remaining % 3600 // 60:02d}:{remaining % 60:02d}")
 							case _:
 								result = f"{signDuration}{duration}"
 		# print(f"[RemainingToText] DEBUG: Converter string token '{self.tokenText}' result is '{result}'{"." if isinstance(result, str) else " TYPE MISMATCH!"}")

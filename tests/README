@@ -40,3 +40,11 @@ record start, record stop") will be recorded, and compared after the test.
 
 Starting these tests must currently done with
 PYTHONPATH=.:..:../lib/python/ python test_timer.py
+
+The RemainingToText regression tests run without receiver dependencies:
+
+python -B -m unittest discover -s tests -p test_remaining_to_text.py -v
+
+They execute the EventTime/EventInfo time producer, RemainingToText and the
+cached decorator with a fixed event and clock. They check independently
+configured OSD/VFD modes, live setting changes, display order and absent events.
