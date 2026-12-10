@@ -1638,6 +1638,11 @@ class RecordTimerEdit(Setup):
 		Setup.selectionChanged(self)
 		if self.timerType.value != "zap":
 			self.getSpace()  # TODO This will be called every time on selectionChanged and that's not good.
+			handler = getattr(self.session.nav, "ipToSAT", None)
+			if hasattr(handler, "recordingWarning"):
+				message = handler.recordingWarning(self.timerServiceReference)
+				if message:
+					self["description"].setText("\n\n".join(filter(None, (self["description"].getText(), message))))
 
 	def keySelect(self):
 		current = self["config"].getCurrent()[1]
@@ -1674,6 +1679,10 @@ class RecordTimerEdit(Setup):
 		if not self.timerServiceReference.isRecordable():
 			self.session.openWithCallback(keySaveCallback, MessageBox, "%s\n\n%s" % (_("Error: The selected service can't be recorded!"), _("Do you want to select another service?")), MessageBox.TYPE_YESNO, default=False, typeIcon=MessageBox.TYPE_ERROR, windowTitle=self.getTitle())
 			return
+		if self.timerType.value != "zap":
+			handler = getattr(self.session.nav, "ipToSAT", None)
+			if hasattr(handler, "validateRecordingTimer") and not handler.validateRecordingTimer(self.timerServiceReference, external=self.timerFallback.value):
+				return
 		for callback in onRecordTimerSave:
 			callback(self)
 		self.timer.name = self.timerName.value
@@ -1792,6 +1801,7 @@ class RecordTimerEdit(Setup):
 				self.timerService.setCurrentText(self.timerServiceReference.getServiceName())
 				for callback in onRecordTimerChannelChange:
 					callback(self)
+				self.selectionChanged()
 
 		if not self.timer.external:  # TODO Fallback.
 			from Screens.ChannelSelection import SimpleChannelSelection  # This must be here to avoid a boot loop!

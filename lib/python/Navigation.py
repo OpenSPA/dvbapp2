@@ -1,5 +1,6 @@
 from os import remove
 from os.path import exists
+from sys import modules
 from time import ctime, time
 
 from enigma import canDVBIFallbackReleaseForRecording, eServiceCenter, eServiceReference, eStreamServer, eTimer, getBestPlayableServiceReference, getDVBIFallbackService, getDVBIPlaybackService, getDVBIServiceAvailability, iPlayableService, iRecordableService, iRecordableServicePtr, iServiceInformation, pNavigation
@@ -690,6 +691,16 @@ class Navigation:
 		if ref:
 			if ref.flags & eServiceReference.isGroup:
 				ref = getBestPlayableServiceReference(ref, eServiceReference(), simulate)
+			handler = getattr(self, "ipToSAT", None)
+			if simulate and handler is None:
+				# Session handlers start after Navigation loads the saved timers.
+				handler = getattr(modules.get("Plugins.Extensions.IPToSAT.plugin"), "IPToSAT", None)
+			if simulate and hasattr(handler, "resolveRecordingReference"):
+				try:
+					ref = handler.resolveRecordingReference(ref)
+				except (OSError, ValueError):
+					print("[Navigation] IPToSAT could not resolve the simulated recording service.")
+					return None
 			if not simulate and ref and ref.getPath().startswith("dvbi://") and getDVBIServiceAvailability(ref):
 				ref = getDVBIPlaybackService(ref, eServiceReference())
 				if ref is None:

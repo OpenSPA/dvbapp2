@@ -446,6 +446,7 @@ class RecordTimer(Timer):
 	# abort the timer. Don't run trough all the stages.
 	#
 	def doActivate(self, timer):
+		handler = getattr(NavigationInstance.instance, "ipToSAT", None)
 		# OpenSPA [norhap] IPTV actions with a player other than ServiceMP3 used.
 		if "%3a/" in timer.service_ref.ref.toString():
 			message = "Stream IPTV " + timer.service_ref.ref.toString()[:4] + " " + _("It is not possible to record with") + " " + player + " " + _("enabled")
@@ -460,16 +461,30 @@ class RecordTimer(Timer):
 			elif player == "ServiceHisilicon":
 				timer.state = RecordTimerEntry.StateEnded
 				AddPopup(message, type=MessageBox.TYPE_ERROR, timeout=0, id="TimerLoadFailed")
-		elif isPluginInstalled("IPToSAT"):
+		elif not hasattr(handler, "prepareRecording") and hasattr(NavigationInstance.instance, "RecordTimer") and isPluginInstalled("IPToSAT"):
 			from Plugins.Extensions.IPToSAT.plugin import isIPToSAT
 			if isIPToSAT() and config.plugins.IPToSAT.enable.value:
 				timer.state = RecordTimerEntry.StateEnded
 				message = _("It is not possible to record channels satellite") + " " + "IPToSAT " + config.plugins.IPToSAT.player.value + " " + _("enabled")
 				AddPopup(message, type=MessageBox.TYPE_ERROR, timeout=0, id="TimerLoadFailed")
-		if timer.shouldSkip():
+		waitingForIPToSAT = False
+		skip = timer.shouldSkip()
+		if not skip and timer.state == RecordTimerEntry.StateWaiting and not timer.justplay:
+			if not hasattr(NavigationInstance.instance, "RecordTimer") and isPluginInstalled("IPToSAT"):
+				timer.start_prepare = int(time()) + 1
+				waitingForIPToSAT = True
+			elif hasattr(handler, "prepareRecording"):
+				status = handler.prepareRecording(timer)
+				if status == "waiting":
+					timer.start_prepare = int(time()) + 1
+					waitingForIPToSAT = True
+				elif status == "failed":
+					timer.failed = True
+					timer.state = RecordTimerEntry.StateEnded
+		if skip:
 			timer.clearZapBack()
 			timer.state = RecordTimerEntry.StateEnded
-		else:
+		elif not waitingForIPToSAT and timer.state < RecordTimerEntry.StateEnded:
 			# When active returns True this means "accepted", otherwise, the current
 			# state is kept. The timer entry itself will fix up the delay.
 			if timer.activate():
@@ -481,6 +496,8 @@ class RecordTimer(Timer):
 		if timer.state < RecordTimerEntry.StateEnded:  # Did this timer reach the last state?
 			insort(self.timer_list, timer)  # No, sort it into active list.
 		else:  # Yes, process repeated, and re-add.
+			if hasattr(handler, "finishRecording"):
+				handler.finishRecording(timer)
 			if getattr(timer, "tunerHandoff", None):
 				timer.tunerHandoff.finish(False)
 			if timer.repeated:
@@ -1027,7 +1044,7 @@ class RecordTimerEntry(TimerEntry):
 				self.end = int(time()) + 5  # DEBUG: Check that this is the bug for 0Byte recordings!
 				self.backoff = 0
 				return True
-			if self.always_zap:
+			if self.always_zap and not getattr(self, "iptosatRecordingProtected", False):
 				Screens.Standby.TVinStandby.skipHdmiCecNow("zapandrecordtimer")
 				if Screens.Standby.inStandby:
 					self.wasInStandby = True
@@ -1068,6 +1085,12 @@ class RecordTimerEntry(TimerEntry):
 				self.backoff = 0
 				return True
 			self.log(7, "Prepare failed!")
+			if getattr(self, "iptosatRecordingRef", None) is not None:
+				self.log(7, "IPToSAT URL preparation failed; DVB tuner recovery is not applicable.")
+				if self.start_prepare <= int(time()):
+					self.do_backoff()
+					self.start_prepare = int(time()) + self.backoff
+				return False
 			if eStreamServer.getInstance().getConnectedClients():
 				eStreamServer.getInstance().stopStream()
 				return False
@@ -1624,7 +1647,7 @@ class RecordTimerEntry(TimerEntry):
 				self.do_backoff()
 				self.start_prepare = int(time()) + self.backoff
 				return False
-			recordingReference = self.service_ref and self.service_ref.ref
+			recordingReference = getattr(self, "iptosatRecordingRef", None) or (self.service_ref and self.service_ref.ref)
 			if recordingReference and recordingReference.flags & eServiceReference.isGroup:
 				recordingReference = getBestPlayableServiceReference(recordingReference, eServiceReference())
 				if not recordingReference:
@@ -1910,6 +1933,11 @@ class RecordTimerEntry(TimerEntry):
 			if self.pvrConvert:
 				return
 			text = _("A recording has been started:\n%s") % self.name
+			handler = getattr(NavigationInstance.instance, "ipToSAT", None)
+			if hasattr(handler, "recordingWarning"):
+				message = handler.recordingWarning(self.service_ref, active=True)
+				if message:
+					text = "\n".join((text, message))
 			notify = config.usage.show_message_when_recording_starts.value and not Screens.Standby.inStandby
 			if self.dirnameHadToFallback:
 				text = "\n".join((text, _("Please note that the previously selected media could not be accessed and therefore the default directory is being used instead.")))

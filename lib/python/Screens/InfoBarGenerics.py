@@ -4178,11 +4178,8 @@ class InfoBarInstantRecord:
 			if len(items) >= 2 and BoxInfo.getItem("ChipsetString") in ("meson-6", "meson-64"):
 				Notifications.AddNotification(MessageBox, _("Sorry it is only possible to record 2 channels at once!"), MessageBox.TYPE_ERROR, timeout=5)
 				return
-			self.startInstantRecording(limitEvent=answer[1] in ("event", "manualendtime") or False)
-			if answer[1] == "manualduration":
-				self.changeDuration(len(self.recording) - 1)
-			elif answer[1] == "manualendtime":
-				self.changeEndTime(len(self.recording) - 1)
+			self.startInstantRecording(limitEvent=answer[1] in ("event", "manualendtime") or False,
+				onStarted=boundFunction(self._instantRecordingStarted, answer[1]))
 		elif answer[1] == "savetimeshift":
 			if self.isSeekable() and self.pts_eventcount != self.pts_currplaying:
 				InfoBarTimeshift.SaveTimeshift(self, timeshiftfile="pts_livebuffer_%s" % self.pts_currplaying)
@@ -4408,7 +4405,7 @@ class InfoBarInstantRecord:
 			info["eventid"] = curEvent[4]
 			info["end"] = curEvent[1]
 
-	def startInstantRecording(self, limitEvent=False):
+	def startInstantRecording(self, limitEvent=False, onStarted=None):
 		begin = int(time())
 		end = begin + 3600  # Dummy.
 		name = _("instant record")
@@ -4419,6 +4416,24 @@ class InfoBarInstantRecord:
 		if event is not None:
 			if limitEvent:
 				end = info["end"]
+		handler = getattr(self.session.nav, "ipToSAT", None)
+		if hasattr(handler, "recordInstant") and hasattr(handler, "resolveRecordingReference"):
+			try:
+				recordingReference = handler.resolveRecordingReference(serviceReference)
+				if recordingReference is None:
+					raise ValueError("Missing recording service reference")
+			except (OSError, ValueError):
+				self.session.open(MessageBox, _("Could not record due to invalid service:%s") % f"\n\t'{serviceReference}'", MessageBox.TYPE_ERROR)
+				return
+			current = self.session.nav.getCurrentlyPlayingServiceOrGroup()
+			if (recordingReference.toString() != serviceReference.toString()
+					and current is not None and current.toString() == serviceReference.toString()):
+				handler.recordInstant(serviceReference, boundFunction(self._startInstantRecording, info, begin, end, limitEvent, onStarted))
+				return
+		return self._startInstantRecording(info, begin, end, limitEvent, onStarted, serviceReference)
+
+	def _startInstantRecording(self, info, begin, end, limitEvent, onStarted, serviceReference):
+		event = info["event"]
 		if isinstance(serviceReference, eServiceReference):
 			serviceReference = ServiceReference(serviceReference)
 		if not limitEvent:
@@ -4443,8 +4458,7 @@ class InfoBarInstantRecord:
 				nameDate = " ".join((name, strftime("%F %T", localtime(simulTimerList[1].begin))))
 				# print(f"[InfoBarGenerics] InfoBarInstantRecord: InstantTimer conflicts with {nameDate}!")
 				recording.autoincrease = True  # Start with max available length, then increment.
-				if recording.setAutoincreaseEnd():
-					self.session.nav.RecordTimer.record(recording)
+				if recording.setAutoincreaseEnd() and self.session.nav.RecordTimer.record(recording) is None:
 					self.recording.append(recording)
 					self.session.open(MessageBox, _("Recording time limited due to conflicting timer:%s") % f"\n\t'{nameDate}'", MessageBox.TYPE_INFO)
 				else:
@@ -4452,6 +4466,21 @@ class InfoBarInstantRecord:
 			else:
 				self.session.open(MessageBox, _("Could not record due to invalid service:%s") % f"\n\t'{serviceReference}'", MessageBox.TYPE_INFO)
 			recording.autoincrease = False
+
+		if recording in self.recording:
+			if recording.state >= recording.StateEnded:
+				self.recording.remove(recording)
+				return None
+			if onStarted is not None:
+				onStarted(recording)
+			return recording
+		return None
+
+	def _instantRecordingStarted(self, mode, recording):
+		if mode == "manualduration":
+			self.changeDuration(self.recording.index(recording))
+		elif mode == "manualendtime":
+			self.changeEndTime(self.recording.index(recording))
 
 	def startRecordingCurrentEvent(self):
 		self.startInstantRecording(True)

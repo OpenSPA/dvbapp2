@@ -48,3 +48,15 @@ python -B -m unittest discover -s tests -p test_remaining_to_text.py -v
 They execute the EventTime/EventInfo time producer, RemainingToText and the
 cached decorator with a fixed event and clock. They check independently
 configured OSD/VFD modes, live setting changes, display order and absent events.
+
+IPToSAT recording regression tests also run without receiver dependencies:
+
+python -B -m unittest discover -s tests -p test_iptosat_recording.py -v
+
+They execute OpenSPA's actual recording methods with service and GUI stubs,
+checking immediate handover, event times and margins, scheduled waits/failures,
+repeat cleanup, native URL preparation, tuner recovery isolation, notifications,
+editor validation and startup conflict simulation. Playback extensions are not
+replaced: protection and connection limits are provided by the compatible
+IPToSAT plugin. Deploy both versions and restart the GUI. Verify actual audio
+and video for REC and for a local timer awake and in standby on the receiver.
