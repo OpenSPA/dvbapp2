@@ -48,7 +48,7 @@ def getPiconPath(mode=None):
 	try:
 		if not config.picon.mode.value:
 			return None
-		if mode not in ("channelselection", "infobar"):
+		if mode not in ("channelselection", "infobar", "openwebif"):
 			mode = "infobar"
 		modeValue = getattr(config.picon, mode).value
 		path = getattr(config.picon, f"set{modeValue}").path.value
@@ -158,6 +158,10 @@ def findPicon(serviceName, mode=None):
 
 def getChannelSelectionPiconName(serviceName):
 	return getDABCachedImage(serviceName) or getPiconName(serviceName, mode="channelselection")
+
+
+def getOpenWebifPiconName(serviceName):
+	return getPiconName(serviceName, mode="openwebif")
 
 
 def getPiconName(serviceName, mode=None):
