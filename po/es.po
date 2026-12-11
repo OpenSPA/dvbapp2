@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 19:11+0100\n"
+"POT-Creation-Date: 2026-12-11 17:40+0100\n"
 "PO-Revision-Date: 2026-10-24 21:10+0200\n"
 "Last-Translator: OpenSPA <openspateam@gmail.com>\n"
 "Language-Team: Spanish\n"
@@ -12,15 +12,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: Poedit 3.4.4\n"
-
-msgid "HDMI audio output"
-msgstr "Salida de audio HDMI"
-
-msgid "Switch off HDMI sound when listening through an optical receiver."
-msgstr "Desactiva el sonido HDMI al escuchar a través de un receptor óptico."
-
-msgid "The running image slot could not be identified. Nothing was flashed."
-msgstr "No se ha podido identificar la ranura de la imagen en ejecución. No se ha flasheado nada."
 
 msgctxt "Text list separator"
 msgid ", "
@@ -5517,6 +5508,9 @@ msgstr "Actual frecuencia de cores CPU 0 y 1: %s MHz"
 msgid "Current CPU Frequency other cores: %s MHz"
 msgstr "Frecuencia actual de la CPU (otros núcleos): %s MHz"
 
+msgid "Current CPU frequency: %s MHz"
+msgstr "Frecuencia actual de la CPU: %s MHz"
+
 msgid "Current CPU speed"
 msgstr "Velocidad actual de la CPU"
 
@@ -5537,6 +5531,9 @@ msgstr "Programa actual:"
 
 msgid "Current GPU Frequency: %s MHz"
 msgstr "Frecuencia actual de la GPU: %s MHz"
+
+msgid "Current image (/)"
+msgstr "Imagen actual (/)"
 
 msgid "Current installed"
 msgstr "Actual instalado"
@@ -5769,8 +5766,14 @@ msgstr "Configuración de fecha/hora"
 msgid "Date/time input"
 msgstr "Entrada por fecha/hora"
 
+msgid "Date: %s   Author & Commit: %s"
+msgstr "Fecha: %s Autor & commit: %s"
+
 msgid "Date: %s   Author: %s"
 msgstr "Fecha: %s   Autor: %s"
+
+msgid "Date: %s   Author: %s   Commit by: %s"
+msgstr "Fecha: %s   Autor: %s   Commit realizado por: %s"
 
 msgid "day"
 msgstr "día"
@@ -7084,6 +7087,9 @@ msgstr "Versión de los controladores"
 
 msgid "Drop unconfigured satellites"
 msgstr "Descartar satélites no configurados"
+
+msgid "DTS Digital Surround (DTS Core)"
+msgstr "DTS Digital Surround (DTS Core)"
 
 msgid "DTS downmix"
 msgstr "Mezcla DTS"
@@ -10025,6 +10031,9 @@ msgstr "Lista HD"
 msgid "HDMI"
 msgstr "HDMI"
 
+msgid "HDMI audio output"
+msgstr "Salida de audio HDMI"
+
 msgid "HDMI color depth"
 msgstr "Profundidad de color HDMI"
 
@@ -11062,6 +11071,9 @@ msgstr "Flash interna"
 
 msgid "Internal flash"
 msgstr "Flash interna"
+
+msgid "Internal flash allows up to 8,000 files and 10 MiB per picon package. Select a disk or SD card in Plugin Browser settings for larger packages."
+msgstr "La flash interna permite hasta 8.000 archivos y 10 MiB por paquete de picons. Seleccione un disco o tarjeta SD en la configuración del navegador de plugins para paquetes más grandes."
 
 msgid "Internal flash only allows small picon packages."
 msgstr "La memoria flash interna solo permite paquetes de picons pequeños."
@@ -12424,6 +12436,9 @@ msgstr "Máximo abajo -"
 msgid "Maxdown: "
 msgstr "Máximo abajo: "
 
+msgid "Maximum CPU frequency"
+msgstr "Frecuencia máxima de la CPU"
+
 msgid "Maximum minutes to jump %d!"
 msgstr "¡Minutos máximos para saltar %d!"
 
@@ -12615,6 +12630,9 @@ msgstr "Configurar MiniDLNA"
 
 msgid "Minimum age %d years"
 msgstr "Edad mínima %d años"
+
+msgid "Minimum CPU frequency"
+msgstr "Frecuencia mínima de la CPU"
 
 msgid "Minimum difference between idle and moving current."
 msgstr "Diferencia mínima entre corriente inactiva y en movimiento."
@@ -16247,7 +16265,7 @@ msgstr "INICIO PROGRAMA:"
 msgid "Program type"
 msgstr "Tipo de programa"
 
-msgid "Programme type (PTY)"
+msgid "Program type (PTY)"
 msgstr "Tipo de programa (PTY)"
 
 msgid "Programmlisten from DXAndy"
@@ -18794,6 +18812,9 @@ msgstr "Seleccionar un grupo"
 msgid "Select a cardserver from the available list."
 msgstr "Seleccione un servidor de tarjetas de la lista disponible."
 
+msgid "Select a connected disk or SD card for the picons."
+msgstr "Selecciona un disco o tarjeta SD conectado para los picons."
+
 msgid "Select a connected HDD or USB device for the picons."
 msgstr "Selecciona un dispositivo HDD o USB conectado para los picons."
 
@@ -19453,6 +19474,9 @@ msgstr "Seleccione la ubicación en la que desea almacenar la grabación:"
 
 msgid "Select the location where the picon files will be installed."
 msgstr "Selecciona la ubicación donde se instalarán los archivos picon."
+
+msgid "Select the lowest frequency these CPU cores may run at."
+msgstr "Selecciona la frecuencia más baja a la que pueden funcionar estos núcleos de CPU."
 
 msgid "Select the lowest frequency these CPU cores may run at. This frequency is also used in standby."
 msgstr "Seleccione la frecuencia mínima a la que pueden funcionar estos núcleos de CPU. Esta frecuencia también se utiliza en modo de espera."
@@ -23014,6 +23038,9 @@ msgstr "Cambiar el tipo de HDR según el contenido"
 msgid "switch Nand and SDcard"
 msgstr "cambiar entre memoria interna y tarjeta SD"
 
+msgid "Switch off HDMI sound when listening through an optical receiver."
+msgstr "Desactiva el sonido HDMI al escuchar a través de un receptor óptico."
+
 msgid "Switch off the TV to correct input"
 msgstr "Apague el televisor para corregir la entrada"
 
@@ -23629,11 +23656,20 @@ msgstr "¡El plugin PanelExtra no está instalado!\nInstálelo."
 msgid "The panic channel was not found. Please select it again in Channel Selection Settings."
 msgstr "No se encontró el canal de pánico. Por favor, selecciónelo de nuevo en la configuración de selección de canales."
 
+msgid "The picon destination has too few free file entries (inodes). Select a smaller picon package or another storage device."
+msgstr "El destino de los picons tiene demasiado pocas entradas de archivo libres (inodos). Seleccione un paquete de picons más pequeño u otro dispositivo de almacenamiento."
+
+msgid "The picon destination is read-only or does not have enough free space."
+msgstr "El destino de los picons es de solo lectura o no tiene suficiente espacio libre."
+
 msgid "The picon destination must be outside the existing picon directory."
 msgstr "El destino de los picons debe estar fuera del directorio de picons existente."
 
 msgid "The picon directory already exists and must be removed. Do you want to proceed?"
 msgstr "El directorio de picons ya existe y se tiene que eliminar. ¿Quieres continuar?"
+
+msgid "The picon package could not be installed. Check the install location, free space and available file entries (inodes) on the image and the destination."
+msgstr "No se pudo instalar el paquete de picons. Compruebe la ubicación de instalación, el espacio libre y las entradas de archivo disponibles (inodos) en la imagen y en el destino."
 
 msgid "The picon package could not be installed. Connect an HDD or USB device and select it as the picon install location in Plugin Browser settings. Check that the device is mounted and writable.\n\nInternal flash only allows small packages with up to 1,000 files and 10 MiB, with enough free space and file entries remaining."
 msgstr "No se pudo instalar el paquete de picons. Conecta un dispositivo HDD o USB y selecciónalo como ubicación de instalación de picons en la configuración del Navegador de Plugins. Comprueba que el dispositivo esté montado y sea escribible.\n\nLa memoria flash interna solo permite paquetes pequeños con un máximo de 1.000 archivos y 10 MiB, con suficiente espacio libre y entradas de archivo disponibles."
@@ -23688,6 +23724,9 @@ msgstr "No se pudo actualizar la lista negra del controlador del kernel RTL2832:
 
 msgid "The running Enigma2 version cannot safely save an active time shift buffer."
 msgstr "La versión de Enigma2 en ejecución no puede guardar de forma segura un búfer de time shift activo."
+
+msgid "The running image slot could not be identified. Nothing was flashed."
+msgstr "No se ha podido identificar la ranura de la imagen en ejecución. No se ha flasheado nada."
 
 msgid "The running system's file system cannot be checked."
 msgstr "No es posible comprobar el sistema de archivos del sistema en ejecución."
@@ -24992,6 +25031,9 @@ msgstr "Ucrania"
 
 msgid "Ukrainian"
 msgstr "Ucraniano"
+
+msgid "Unable to access '%s'."
+msgstr "No es posible acceder a '%s'."
 
 msgid "Unable to access the script directory."
 msgstr "No se puede acceder al directorio de scripts."

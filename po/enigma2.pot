@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA Enigma2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 19:11+0100\n"
+"POT-Creation-Date: 2026-12-11 17:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -5092,6 +5092,9 @@ msgstr ""
 msgid "Current CPU Frequency other cores: %s MHz"
 msgstr ""
 
+msgid "Current CPU frequency: %s MHz"
+msgstr ""
+
 msgid "Current CPU speed"
 msgstr ""
 
@@ -5111,6 +5114,9 @@ msgid "Current Event:"
 msgstr ""
 
 msgid "Current GPU Frequency: %s MHz"
+msgstr ""
+
+msgid "Current image (/)"
 msgstr ""
 
 msgid "Current location is '%s'."
@@ -5334,7 +5340,13 @@ msgstr ""
 msgid "Date/time input"
 msgstr ""
 
+msgid "Date: %s   Author & Commit: %s"
+msgstr ""
+
 msgid "Date: %s   Author: %s"
+msgstr ""
+
+msgid "Date: %s   Author: %s   Commit by: %s"
 msgstr ""
 
 msgid "day"
@@ -6541,6 +6553,9 @@ msgid "Drivers version"
 msgstr ""
 
 msgid "Drop unconfigured satellites"
+msgstr ""
+
+msgid "DTS Digital Surround (DTS Core)"
 msgstr ""
 
 msgid "DTS downmix"
@@ -9293,6 +9308,9 @@ msgstr ""
 msgid "HDMI"
 msgstr ""
 
+msgid "HDMI audio output"
+msgstr ""
+
 msgid "HDMI color depth"
 msgstr ""
 
@@ -10240,6 +10258,9 @@ msgid "Internal flash"
 msgstr ""
 
 msgid "Internal Flash"
+msgstr ""
+
+msgid "Internal flash allows up to 8,000 files and 10 MiB per picon package. Select a disk or SD card in Plugin Browser settings for larger packages."
 msgstr ""
 
 msgid "Internal flash only allows small picon packages."
@@ -11490,6 +11511,9 @@ msgstr ""
 msgid "Maxdown: "
 msgstr ""
 
+msgid "Maximum CPU frequency"
+msgstr ""
+
 msgid "Maximum minutes to jump %d!"
 msgstr ""
 
@@ -11665,6 +11689,9 @@ msgid "MiniDLNA Settings"
 msgstr ""
 
 msgid "Minimum age %d years"
+msgstr ""
+
+msgid "Minimum CPU frequency"
 msgstr ""
 
 msgid "Minimum difference between idle and moving current."
@@ -14959,7 +14986,7 @@ msgstr ""
 msgid "Program '%s' needs to be installed to perform this action. Do you want to install the '%s' package to install the program?"
 msgstr ""
 
-msgid "Programme type (PTY)"
+msgid "Program type (PTY)"
 msgstr ""
 
 msgid "Progress"
@@ -17230,7 +17257,7 @@ msgstr ""
 msgid "Select a bouquet"
 msgstr ""
 
-msgid "Select a connected HDD or USB device for the picons."
+msgid "Select a connected disk or SD card for the picons."
 msgstr ""
 
 msgid "Select a debug log file to view:"
@@ -17797,6 +17824,9 @@ msgid "Select the location in which to store the recording:"
 msgstr ""
 
 msgid "Select the location where the picon files will be installed."
+msgstr ""
+
+msgid "Select the lowest frequency these CPU cores may run at."
 msgstr ""
 
 msgid "Select the lowest frequency these CPU cores may run at. This frequency is also used in standby."
@@ -21048,6 +21078,9 @@ msgstr ""
 msgid "Switch HDR type by content"
 msgstr ""
 
+msgid "Switch off HDMI sound when listening through an optical receiver."
+msgstr ""
+
 msgid "Switch off the TV to correct input"
 msgstr ""
 
@@ -21649,13 +21682,16 @@ msgstr ""
 msgid "The panic channel was not found. Please select it again in Channel Selection Settings."
 msgstr ""
 
+msgid "The picon destination has too few free file entries (inodes). Select a smaller picon package or another storage device."
+msgstr ""
+
+msgid "The picon destination is read-only or does not have enough free space."
+msgstr ""
+
 msgid "The picon destination must be outside the existing picon directory."
 msgstr ""
 
-msgid ""
-"The picon package could not be installed. Connect an HDD or USB device and select it as the picon install location in Plugin Browser settings. Check that the device is mounted and writable.\n"
-"\n"
-"Internal flash only allows small packages with up to 1,000 files and 10 MiB, with enough free space and file entries remaining."
+msgid "The picon package could not be installed. Check the install location, free space and available file entries (inodes) on the image and the destination."
 msgstr ""
 
 msgid "The picon path '%s' is not a directory."
@@ -21700,6 +21736,9 @@ msgid ""
 msgstr ""
 
 msgid "The running Enigma2 version cannot safely save an active time shift buffer."
+msgstr ""
+
+msgid "The running image slot could not be identified. Nothing was flashed."
 msgstr ""
 
 msgid "The running system's file system cannot be checked."
@@ -22965,6 +23004,9 @@ msgid "Ukraine"
 msgstr ""
 
 msgid "Ukrainian"
+msgstr ""
+
+msgid "Unable to access '%s'."
 msgstr ""
 
 msgid "Unable to access the script directory."
