@@ -23423,7 +23423,7 @@ msgid "Testscreens that are helpful to fine-tune your display"
 msgstr "Las prueba de pantalla son una ayuda para afinar la imagen"
 
 msgid "TEXT"
-msgstr "TEXTO"
+msgstr "TEXT"
 
 msgid "Text"
 msgstr "Texto"
