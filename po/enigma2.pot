@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA Enigma2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 17:40+0100\n"
+"POT-Creation-Date: 2026-12-13 18:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2668,6 +2668,9 @@ msgid "Blacklist"
 msgstr ""
 
 msgid "Blank screen"
+msgstr ""
+
+msgid "Blink the power LED while recording"
 msgstr ""
 
 msgid "Blinking REC"
@@ -6889,6 +6892,9 @@ msgid "Enable automatic shares"
 msgstr ""
 
 msgid "Enable autorefresh templates."
+msgstr ""
+
+msgid "Enable blinking of the power LED during recordings."
 msgstr ""
 
 msgid "Enable blinking rec symbol on the LCD Display in Standby."
@@ -15985,6 +15991,9 @@ msgid ""
 msgstr ""
 
 msgid "Replace the static radio background with pictures transmitted by the current DAB+ station."
+msgstr ""
+
+msgid "Repository: %s"
 msgstr ""
 
 msgid "Require authentication for http streams"
