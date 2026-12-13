@@ -331,7 +331,7 @@ class InformationCommit(InformationBase):
 				with urlopen(url, timeout=10) as fd:
 					log = loads(fd.read())
 				if isinstance(log, dict):  # The GitHub search API returns the commits in "items".
-					log = log["items"]
+					log = log.get("items", [])
 				info = []
 				for data in log:
 					commit = datetime.fromisoformat(data["commit"]["committer"]["date"].replace("Z", "+00:00")).astimezone().timetuple()
