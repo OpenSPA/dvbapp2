@@ -17378,6 +17378,9 @@ msgstr "Reemplazar todas las etiquetas '%s' con:\n(NOTA: ¡'Cancelar' no puede d
 msgid "Replace the static radio background with pictures transmitted by the current DAB+ station."
 msgstr "Sustituya el fondo estático de la radio por imágenes transmitidas por la emisora DAB+ actual."
 
+msgid "Repository: %s"
+msgstr "Repositorio: %s"
+
 msgid "Require a PIN code before resetting the receiver configuration."
 msgstr "Solicitar un código PIN antes de restablecer la configuración del receptor."
 
