@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 18:20+0100\n"
+"POT-Creation-Date: 2026-12-15 17:30+0100\n"
 "PO-Revision-Date: 2026-10-24 21:10+0200\n"
 "Last-Translator: OpenSPA <openspateam@gmail.com>\n"
 "Language-Team: Spanish\n"
@@ -550,6 +550,9 @@ msgstr "%s (en caché)"
 
 msgid "%s (motor)"
 msgstr "%s (motor)"
+
+msgid "%s (second attempt)"
+msgstr "%s (segundo intento)"
 
 msgid "%s - PID 0x%04X - %s"
 msgstr "%s - PID 0x%04X - %s"
@@ -2524,6 +2527,9 @@ msgstr "Automático"
 
 msgid "automatic"
 msgstr "automático"
+
+msgid "Automatic frequency correction"
+msgstr "Corrección automática de frecuencia"
 
 msgid "Automatic gain"
 msgstr "Ganancia automática"
@@ -6368,6 +6374,9 @@ msgstr "Nº de dispositivo"
 
 msgid "Device Settings"
 msgstr "Configuración del dispositivo"
+
+msgid "Device tree"
+msgstr "Árbol de dispositivos"
 
 msgid "Device: "
 msgstr "Dispositivo: "
@@ -11689,6 +11698,12 @@ msgstr "Configuración del escáner LCN"
 msgid "LCN style QuickSelect entry selection"
 msgstr "Selección de entrada QuickSelect estilo LCN"
 
+msgid "Learn the USB tuner's frequency offset from a stable DAB+ signal and apply it the next time the tuner starts. Disable this to use a manual offset."
+msgstr "Aprende la desviación de frecuencia del sintonizador USB a partir de una señal DAB+ estable y la aplica la próxima vez que se inicie el sintonizador. Desactívala para usar una desviación manual."
+
+msgid "Learned frequency correction"
+msgstr "Corrección de frecuencia aprendida"
+
 msgid "Leave"
 msgstr "Salir"
 
@@ -14196,6 +14211,9 @@ msgstr "No ha sido probado:"
 
 msgid "not used"
 msgstr "no utilizado"
+
+msgid "Not yet measured"
+msgstr "Aún no medido"
 
 msgid "NOTE"
 msgstr "NOTA"
@@ -23735,7 +23753,7 @@ msgid "The running Enigma2 version cannot safely save an active time shift buffe
 msgstr "La versión de Enigma2 en ejecución no puede guardar de forma segura un búfer de time shift activo."
 
 msgid "The running image slot could not be identified. Nothing was flashed."
-msgstr "No se ha podido identificar la ranura de la imagen en ejecución. No se ha flasheado nada."
+msgstr "No se ha podido identificar el slot de la imagen en ejecución. No se ha flasheado nada."
 
 msgid "The running system's file system cannot be checked."
 msgstr "No es posible comprobar el sistema de archivos del sistema en ejecución."
@@ -26401,7 +26419,7 @@ msgid "Warning: There is only a network drive to store the backup. This means th
 msgstr "Advertencia: Sólo hay una unidad de red para almacenar el backup. Esto significa que la restauración automática no funcionará después de la instalación. Como alternativa, monte la unidad de red después de la instalación y realice un restablecimiento de fábrica para la restauración automática."
 
 msgid "Warning: This FBC-C V1 tuner should be installed in the first slot. In the second slot only 2 of 8 demodulators may be available. "
-msgstr "Advertencia: este sintonizador FBC-C V1 debe instalarse en el primer slot. En la segunda ranura sólo pueden estar disponibles 2 de 8 demoduladores. "
+msgstr "Advertencia: este sintonizador FBC-C V1 debe instalarse en el primer slot. En el segunda slot sólo pueden estar disponibles 2 de 8 demoduladores. "
 
 msgid "Warning: This is the last crash before an automatic restart is performed.\n"
 msgstr "Advertencia: Este es el último crash antes de iniciar un reinicio automático.\n"

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA Enigma2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 18:20+0100\n"
+"POT-Creation-Date: 2026-12-15 17:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -473,6 +473,9 @@ msgid "%s (cached)"
 msgstr ""
 
 msgid "%s (motor)"
+msgstr ""
+
+msgid "%s (second attempt)"
 msgstr ""
 
 msgid "%s - Setup"
@@ -2291,6 +2294,9 @@ msgid "Automatic"
 msgstr ""
 
 msgid "automatic"
+msgstr ""
+
+msgid "Automatic frequency correction"
 msgstr ""
 
 msgid "Automatic gain"
@@ -5905,6 +5911,9 @@ msgid "Device name:"
 msgstr ""
 
 msgid "Device number"
+msgstr ""
+
+msgid "Device tree"
 msgstr ""
 
 msgid "Device: "
@@ -10824,6 +10833,12 @@ msgstr ""
 msgid "LCN style QuickSelect entry selection"
 msgstr ""
 
+msgid "Learn the USB tuner's frequency offset from a stable DAB+ signal and apply it the next time the tuner starts. Disable this to use a manual offset."
+msgstr ""
+
+msgid "Learned frequency correction"
+msgstr ""
+
 msgid "Leave"
 msgstr ""
 
@@ -13139,6 +13154,9 @@ msgid "Not tested:"
 msgstr ""
 
 msgid "not used"
+msgstr ""
+
+msgid "Not yet measured"
 msgstr ""
 
 msgid "NOTE: The directory/file '%s' exists and will be overwritten!"
