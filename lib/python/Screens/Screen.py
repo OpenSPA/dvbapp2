@@ -451,7 +451,37 @@ class ScreenSummary(Screen):
 			self.skinName.append(className)
 		self.skinName += [f"{x}_summary" for x in skinName]  # DEBUG: Old summary screens currently kept for compatibility.
 		self.skinName.append("ScreenSummary")
+		# OpenSPA [norhap] reuse SimpleSummary for titles.
+		if type(self) is ScreenSummary and "skinSummary" not in parent.__dict__:
+			from Components.MenuList import MenuList
+			from skin import findWidgets
+
+			menu = parent.get("menu")
+			if isinstance(menu, MenuList) and menu.list and all(isinstance(item, str) for item in menu.list):
+				widgets = findWidgets("MenuSummary")
+				if "entry" in widgets and "parent.menu" not in widgets:
+					self["entry"] = StaticText()
+					self.menu = menu
+					self.skinName.insert(-1, "MenuSummary")
+					self.onShow.append(self.addMenuWatcher)
+					self.onHide.append(self.removeMenuWatcher)
+			self.skinName.append("SimpleSummary")
 		self.skin = parent.__dict__.get("skinSummary", self.skin)  # If parent has a "skinSummary" defined, use that as default.
 		# skins = "', '".join(self.skinName)
 		# print(f"[Screen] DEBUG: Skin names: '{skins}'.")
 		# print(f"[Screen] DEBUG: Skin:\n{self.skin}")
+
+	# OpenSPA [norhap] reuse SimpleSummary for titles.
+	def addMenuWatcher(self):
+		if self.menuSelectionChanged not in self.menu.onSelectionChanged:
+			self.menu.onSelectionChanged.append(self.menuSelectionChanged)
+		self.menuSelectionChanged()
+
+	def removeMenuWatcher(self):
+		if self.menuSelectionChanged in self.menu.onSelectionChanged:
+			self.menu.onSelectionChanged.remove(self.menuSelectionChanged)
+
+	def menuSelectionChanged(self):
+		current = self.menu.getCurrent()
+		self["entry"].setText(current if isinstance(current, str) else "")
+	# OpenSPA [norhap] reuse SimpleSummary for titles.

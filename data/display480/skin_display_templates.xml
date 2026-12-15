@@ -520,7 +520,7 @@
 
 	<!-- ExtensionsList -->
 	<screen name="ExtensionsListSummary" position="0,0" size="480,320">
-		<widget source="parent.Title" render="Label" position="24,13" size="432,250" font="FdLcD; 40" halign="center" valign="center" />
+		<widget source="value" render="Label" position="24,13" size="432,250" font="FdLcD; 40" halign="center" valign="center" />
 	</screen> 
 
 	<!-- EPG -->
