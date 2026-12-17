@@ -225,7 +225,7 @@ def getCPUBrand():
 		result = _("HiSilicon")
 	elif socFamily.startswith("smp"):
 		result = _("Sigma Designs")
-	elif socFamily == "gxbb":
+	elif socFamily in ("gxbb", "gxl"):  # Amlogic on the mainline kernel, without AmlogicFamily
 		result = _("Amlogic")
 	elif socFamily.startswith("bcm") or BoxInfo.getItem("brand") == "rpi":
 		result = _("Broadcom")
