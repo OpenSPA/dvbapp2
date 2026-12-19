@@ -3794,6 +3794,8 @@ int eServiceDAB::getInfo(int w)
 		return m_parent_state;
 	case sDABServiceRevision:
 		return static_cast<int>(m_stats.serviceRevision);
+	case sDABServiceCount:
+		return m_stats.serviceCount;
 	case sDABEnsembleId:
 		return m_stats.ensembleId ? m_stats.ensembleId : (m_reference.getUnsignedData(7) & 0xffff);
 	case sDABFICQuality:
@@ -3828,6 +3830,7 @@ int eServiceDAB::getInfo(int w)
 	case sTagImage:
 	case sTagPreviewImage:
 	case sDABServiceList:
+	case sDABServiceLabel:
 	case sDABReceiverName:
 	case sDABChannel:
 	case sDABEnsembleLabel:
@@ -3880,6 +3883,14 @@ std::string eServiceDAB::getInfoString(int w)
 		return logoPath();
 	case sTagPreviewImage:
 		return slidePath();
+	case sDABServiceLabel:
+		if (m_stats.serviceLabel[0])
+			return m_stats.serviceLabel;
+		// During an SDR service switch the ensemble list can precede the selected label.
+		for (int i = 0; i < m_stats.serviceCount; ++i)
+			if (m_stats.services[i].serviceId == m_reference.getUnsignedData(6))
+				return m_stats.services[i].label;
+		return std::string();
 	case sDABServiceList:
 	{
 		std::string result;
