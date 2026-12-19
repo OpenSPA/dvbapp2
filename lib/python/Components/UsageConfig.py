@@ -2220,25 +2220,33 @@ def InitUsageConfig():
 	config.ncaminfo.intervall = ConfigSelectionNumber(min = 1, max = 600, stepwidth = 1, default = 10, wraparound = True)
 	BoxInfo.setItem("NcamInstalled", False)
 
+	def setSoftCSAEnabled(configElement):
+		if BoxInfo.getItem("HasSoftCSA"):
+			fileWriteLine("/sys/module/dmxcsa/parameters/enabled", "1" if configElement.value else "0", source=MODULE_NAME)
+
+	def setSoftCSAPlaybackDelay(configElement):
+		if BoxInfo.getItem("HasSoftCSA"):
+			fileWriteLine("/sys/module/dmxcsa/parameters/delay", str(configElement.value), source=MODULE_NAME)
+
 	config.softcsa = ConfigSubsection()
 	config.softcsa.enabled = ConfigYesNo(default=True)
-	config.softcsa.decoderRelease = ConfigSelection(default=0, choices=[
-			(0, _("Quick")),
-			(1, _("Normal")),
-			(2, _("Aggressive"))
-	])
-	config.softcsa.syncMode = ConfigSelection(default=0, choices=[
-			(0, _("Automatic")),
-			(1, _("Synchronous"))
-	])
-	config.softcsa.waitForDataTimeout = ConfigSelection(
-		default=0,
-		choices=[(0, _("Disabled"))] + [(x, _("%d ms") % x) for x in range(100, 2001, 100)]
+	config.softcsa.enabled.addNotifier(setSoftCSAEnabled)
+	config.softcsa.playbackDelay = ConfigSelection(
+		default=-1,
+		choices=[(0, _("Disabled")), (-1, _("Automatic"))] + [(x, _("%d ms") % x) for x in list(range(250, 2001, 250)) + list(range(2500, 6001, 500))]
 	)
+	config.softcsa.playbackDelay.addNotifier(setSoftCSAPlaybackDelay)
+
+	def setSoftCSABufferTime(configElement):
+		if exists("/sys/module/dmxcsa/parameters/prebuffer"):
+			fileWriteLine("/sys/module/dmxcsa/parameters/prebuffer", str(configElement.value), source=MODULE_NAME)
+
 	config.softcsa.bufferTime = ConfigSelection(
 		default=0,
 		choices=[(0, _("Disabled"))] + [(x, _("%d ms") % x) for x in range(100, 2001, 100)]
 	)
+	config.softcsa.bufferTime.addNotifier(setSoftCSABufferTime)
+	config.softcsa.notifications = ConfigYesNo(default=True)
 
 	config.misc.softcam_streamrelay_url = ConfigIP(default=[127, 0, 0, 1], auto_jump=True)
 	config.misc.softcam_streamrelay_port = ConfigInteger(default=17999, limits=(0, 65535))
