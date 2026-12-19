@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA Enigma2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 17:30+0100\n"
+"POT-Creation-Date: 2026-12-19 23:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -945,6 +945,12 @@ msgstr ""
 msgid "A completed task wants to shut down your %s %s. Shutdown now?"
 msgstr ""
 
+msgid "A control word arrived too late, playback cannot be delayed further"
+msgstr ""
+
+msgid "A control word arrived too late, playback is now delayed further"
+msgstr ""
+
 msgid "A crash log was %s created in '%s'"
 msgstr ""
 
@@ -1558,9 +1564,6 @@ msgid "After zap"
 msgstr ""
 
 msgid "Aggregate data only"
-msgstr ""
-
-msgid "Aggressive"
 msgstr ""
 
 msgid "AI Subtitles"
@@ -5229,6 +5232,9 @@ msgstr ""
 msgid "CutList Skipping"
 msgstr ""
 
+msgid "CW delay compensation"
+msgstr ""
+
 msgid "Cyan"
 msgstr ""
 
@@ -5418,13 +5424,7 @@ msgstr ""
 msgid "Debug Logs"
 msgstr ""
 
-msgid "Decoder release strategy"
-msgstr ""
-
 msgid "Decoder start delay"
-msgstr ""
-
-msgid "Decoder start timeout"
 msgstr ""
 
 msgid "decrease uphop by 1"
@@ -5617,6 +5617,9 @@ msgid "Delay:"
 msgstr ""
 
 msgid "Delay: %s"
+msgstr ""
+
+msgid "Delays playback so that late descrambling keys (CWs) do not cause dropouts. 'Automatic' increases the delay when needed; a fixed value sets the starting point. Applies from the next channel change."
 msgstr ""
 
 msgid "Delete"
@@ -6954,6 +6957,9 @@ msgstr ""
 msgid "Enable digital downmix"
 msgstr ""
 
+msgid "Enable dmxcsa"
+msgstr ""
+
 msgid "Enable EIT EPG"
 msgstr ""
 
@@ -7057,9 +7063,6 @@ msgid "Enable remote receiver to be tried to tune into services that can't be tu
 msgstr ""
 
 msgid "Enable saved Wi-Fi network"
-msgstr ""
-
-msgid "Enable SoftCSA"
 msgstr ""
 
 msgid "Enable Swap at startup"
@@ -8180,6 +8183,9 @@ msgid "Family"
 msgstr ""
 
 msgid "Fan %d"
+msgstr ""
+
+msgid "Fan: %s"
 msgstr ""
 
 msgid "Fantasy"
@@ -9624,9 +9630,6 @@ msgid "Hours Minutes"
 msgstr ""
 
 msgid "Hours Minutes Seconds"
-msgstr ""
-
-msgid "How to release the hardware decoder when switching to software descrambling. 'Quick' releases immediately (faster zapping). 'Normal' performs clean shutdown first (more stable on some boxes). 'Aggressive' performs a full descrambler reset between encrypted channels."
 msgstr ""
 
 msgid "Http(s) stream start delay"
@@ -11545,9 +11548,6 @@ msgid "Maximum number of days in EPG"
 msgstr ""
 
 msgid "Maximum space used (MB)"
-msgstr ""
-
-msgid "Maximum time to wait for the first descrambling key (CW) before starting the decoder. 'Disabled' starts the decoder immediately without waiting."
 msgstr ""
 
 msgid "Mayotte"
@@ -17490,9 +17490,6 @@ msgstr ""
 msgid "Select how the arrow buttons 'UP', 'DOWN', 'LEFT' or 'RIGHT' will act during seek actions."
 msgstr ""
 
-msgid "Select how the descrambled data stream is processed. 'Automatic' uses asynchronous writes (lower CPU usage) with automatic fallback to synchronous if kernel AIO is not supported. 'Synchronous' forces blocking writes (stable, most compatible)."
-msgstr ""
-
 msgid "Select how the number buttons will act during seek actions."
 msgstr ""
 
@@ -19134,6 +19131,9 @@ msgstr ""
 msgid "Show current directory"
 msgstr ""
 
+msgid "Show CW notifications"
+msgstr ""
+
 msgid "Show DAB+ slideshow"
 msgstr ""
 
@@ -19750,6 +19750,9 @@ msgid "Showbiz"
 msgstr ""
 
 msgid "Showiframe"
+msgstr ""
+
+msgid "Shows a short message on screen when a descrambling key (CW) arrives too late or does not open the channel. The details are always written to the debug log."
 msgstr ""
 
 msgid "Shows available plugins. Here you can download and install them"
@@ -21111,6 +21114,9 @@ msgstr ""
 msgid "Switch off the TV to correct input"
 msgstr ""
 
+msgid "Switch the fan on at"
+msgstr ""
+
 msgid "Switch to 720p video"
 msgstr ""
 
@@ -21211,9 +21217,6 @@ msgid "Sync time using"
 msgstr ""
 
 msgid "Synchronize system time using transponder or Internet."
-msgstr ""
-
-msgid "Synchronous"
 msgstr ""
 
 msgid "Syrian Arab Republic"
@@ -21574,6 +21577,9 @@ msgstr ""
 msgid "The continuation recording could not be identified safely. Both recordings have been kept and will not be merged."
 msgstr ""
 
+msgid "The control word received does not open this channel"
+msgstr ""
+
 msgid "The current time shift buffer is no longer available."
 msgstr ""
 
@@ -21625,6 +21631,9 @@ msgstr ""
 msgid ""
 "The EPGSearch plugin is not installed!\n"
 "Please install it."
+msgstr ""
+
+msgid "The fan switches on when the SoC or the RAM reaches this temperature and off again %d °C below it."
 msgstr ""
 
 msgid "The file '%s' has been changed. Do you want to discard the changes?"
@@ -23100,9 +23109,6 @@ msgid "Unable to update the time shift buffer."
 msgstr ""
 
 msgid "Unable to validate the Unicable position for LNB %d: %s!"
-msgstr ""
-
-msgid "Unable to write the time shift event information."
 msgstr ""
 
 msgid "Unattended upgrade without GUI"
@@ -24588,7 +24594,7 @@ msgstr ""
 msgid "When enabled, time shift starts automatically in background after the selected time."
 msgstr ""
 
-msgid "When enabled, turn on the software descrambling of CSA-ALT services."
+msgid "When enabled, turn on the software descrambling of CSA-ALT services. Takes effect with the next channel switch."
 msgstr ""
 
 msgid "When enabled, unused time shift buffers are deleted when changing services. When disabled, the buffers are managed as normal. Keeping temporary buffers does not create permanent recordings. Saved recordings are not affected."
@@ -24890,6 +24896,9 @@ msgstr ""
 msgid "Yes, show RecordTimer if unavailable"
 msgstr ""
 
+msgid "Yesterday"
+msgstr ""
+
 msgid "Yiddish"
 msgstr ""
 
@@ -25052,9 +25061,6 @@ msgid "Your receiver can use SCPC optimized search range. Consult your receiver'
 msgstr ""
 
 msgid "Your receiver can use tone amplitude. Consult your receiver's manual for more information."
-msgstr ""
-
-msgid "Your receiver does not have an Internet connection"
 msgstr ""
 
 msgid "Your Receiver has a Software problem detected. Since the last reboot it has occurred %d times.\n"

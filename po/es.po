@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 17:30+0100\n"
+"POT-Creation-Date: 2026-12-19 23:00+0100\n"
 "PO-Revision-Date: 2026-10-24 21:10+0200\n"
 "Last-Translator: OpenSPA <openspateam@gmail.com>\n"
 "Language-Team: Spanish\n"
@@ -1088,6 +1088,12 @@ msgstr "Una tarea completada quiere poner su %s %s en espera. ¿Quieres hacerlo 
 msgid "A completed task wants to shut down your %s %s. Shutdown now?"
 msgstr "Una tarea completada quiere apagar su %s %s. ¿Apagar ahora?"
 
+msgid "A control word arrived too late, playback cannot be delayed further"
+msgstr "Una palabra de control ha llegado demasiado tarde; la reproducción no puede retrasarse más"
+
+msgid "A control word arrived too late, playback is now delayed further"
+msgstr "Una palabra de control ha llegado demasiado tarde; la reproducción se ha retrasado aún más"
+
 msgid "A crash log was %s created in '%s'"
 msgstr "Se creó un registro de cuelgues %s en '%s'"
 
@@ -1723,9 +1729,6 @@ msgstr "Tras el zapping"
 
 msgid "Aggregate data only"
 msgstr "Solo datos agregados"
-
-msgid "Aggressive"
-msgstr "Agresivo"
 
 msgid "AI Subtitles"
 msgstr "Subtítulos con IA"
@@ -5649,6 +5652,9 @@ msgstr "Tiempo de omisión en CutList (plugin) para los botones '%s'/'%s'"
 msgid "CutList Skipping"
 msgstr "Saltar Lista de Cortes"
 
+msgid "CW delay compensation"
+msgstr "Compensación del retardo de CW"
+
 msgid "Cyan"
 msgstr "Cian"
 
@@ -5847,14 +5853,8 @@ msgstr "Formato tiempo del log de depuración *"
 msgid "Debug Logs"
 msgstr "Logs de Depuración"
 
-msgid "Decoder release strategy"
-msgstr "Estrategia de lanzamiento del decodificador"
-
 msgid "Decoder start delay"
 msgstr "Retardo de inicio del decodificador"
-
-msgid "Decoder start timeout"
-msgstr "Tiempo de espera de inicio del decodificador"
 
 msgid "decrease uphop by 1"
 msgstr "reducir salto superior en 1"
@@ -6053,6 +6053,9 @@ msgstr "Retraso:"
 
 msgid "Delay: %s"
 msgstr "Retraso: %s"
+
+msgid "Delays playback so that late descrambling keys (CWs) do not cause dropouts. 'Automatic' increases the delay when needed; a fixed value sets the starting point. Applies from the next channel change."
+msgstr "Retrasa la reproducción para que las claves de descifrado (CW) que llegan tarde no causen cortes. 'Automático' aumenta el retardo cuando es necesario; un valor fijo establece el punto de partida. Se aplica a partir del siguiente cambio de canal."
 
 msgid "Delete"
 msgstr "Eliminar"
@@ -7511,6 +7514,9 @@ msgstr "Habilitar historial de depuración *"
 msgid "Enable digital downmix"
 msgstr "Habilitar downmix digital"
 
+msgid "Enable dmxcsa"
+msgstr "Habilitar dmxcsa"
+
 msgid "Enable Dolby Digital / Dolby AC-3 offsets"
 msgstr "Habilitar compensaciones Dolby Digital / Dolby AC-3"
 
@@ -7627,9 +7633,6 @@ msgstr "Permite que el receptor reserva intente sintonizar canales que no se pue
 
 msgid "Enable saved Wi-Fi network"
 msgstr "Habilitar la red Wi-Fi guardada"
-
-msgid "Enable SoftCSA"
-msgstr "Habilitar SoftCSA"
 
 msgid "Enable Swap at startup"
 msgstr "Activar Swap al inicio"
@@ -8846,6 +8849,9 @@ msgstr "Ventilador %d"
 
 msgid "FAN: "
 msgstr "Ventilador: "
+
+msgid "Fan: %s"
+msgstr "Ventilador: %s"
 
 msgid "Fantasy"
 msgstr "Fantasia"
@@ -10372,9 +10378,6 @@ msgstr "Horas Minutos"
 
 msgid "Hours Minutes Seconds"
 msgstr "Horas Minutos Segundos"
-
-msgid "How to release the hardware decoder when switching to software descrambling. 'Quick' releases immediately (faster zapping). 'Normal' performs clean shutdown first (more stable on some boxes). 'Aggressive' performs a full descrambler reset between encrypted channels."
-msgstr "Cómo liberar el decodificador de hardware al cambiar al descifrado por software. La opción 'Rápido' libera inmediatamente (cambio más rápido). La opción 'Normal' realiza primero un apagado limpio (más estable en algunos dispositivos). La opción 'Agresivo' realiza un reinicio completo del descifrador entre canales cifrados."
 
 msgid "Http(s) stream start delay"
 msgstr "Retraso en el inicio del stream http(s)"
@@ -12471,9 +12474,6 @@ msgstr "Número máximo de días en EPG"
 
 msgid "Maximum space used (MB)"
 msgstr "Espacio máximo utilizado (MB):"
-
-msgid "Maximum time to wait for the first descrambling key (CW) before starting the decoder. 'Disabled' starts the decoder immediately without waiting."
-msgstr "Tiempo máximo de espera para la primera clave de descifrado (CW) antes de iniciar el decodificador. Si se selecciona 'Desactivado', el decodificador se inicia inmediatamente sin esperar."
 
 msgid "Mayotte"
 msgstr "Mayotte"
@@ -19067,9 +19067,6 @@ msgstr "Seleccione la velocidad con la que la antena parabólica debe moverse en
 msgid "Select how the arrow buttons 'UP', 'DOWN', 'LEFT' or 'RIGHT' will act during seek actions."
 msgstr "Seleccione cómo actuarán los botones de flecha 'ARRIBA', 'ABAJO', 'IZQUIERDA' y 'DERECHA' durante las acciones de búsqueda."
 
-msgid "Select how the descrambled data stream is processed. 'Automatic' uses asynchronous writes (lower CPU usage) with automatic fallback to synchronous if kernel AIO is not supported. 'Synchronous' forces blocking writes (stable, most compatible)."
-msgstr "Seleccione cómo se procesa el stream de datos descifrados. 'Automático' utiliza escrituras asíncronas (menor consumo de CPU) con retorno automático a escrituras síncronas si no se admite AIO del kernel. 'Síncrono' fuerza escrituras bloqueantes (estable, máxima compatibilidad)."
-
 msgid "Select how the number buttons will act during seek actions."
 msgstr "Seleccione cómo actuarán los botones numéricos durante las acciones de búsqueda."
 
@@ -20900,6 +20897,9 @@ msgstr "Mostrar información de cifrado en la barra de información"
 msgid "Show current directory"
 msgstr "Mostrar carpeta actual"
 
+msgid "Show CW notifications"
+msgstr "Mostrar notificaciones de CW"
+
 msgid "Show DAB+ slideshow"
 msgstr "Mostrar presentación de diapositivas DAB+"
 
@@ -21562,6 +21562,9 @@ msgstr "Showiframe"
 
 msgid "Shows a QR code to open the online manual on your phone or PC"
 msgstr "Muestra un código QR para abrir el manual en línea en su teléfono o PC"
+
+msgid "Shows a short message on screen when a descrambling key (CW) arrives too late or does not open the channel. The details are always written to the debug log."
+msgstr "Muestra un mensaje breve en pantalla cuando una clave de descifrado (CW) llega demasiado tarde o no abre el canal. Los detalles se escriben siempre en el registro de depuración."
 
 msgid "Shows available plugins. Here you can download and install them"
 msgstr "Muestra los plugins disponibles. Aquí puedes descargarlos e instalarlos"
@@ -23071,6 +23074,9 @@ msgstr "Desactiva el sonido HDMI al escuchar a través de un receptor óptico."
 msgid "Switch off the TV to correct input"
 msgstr "Apague el televisor para corregir la entrada"
 
+msgid "Switch the fan on at"
+msgstr "Encender el ventilador a"
+
 msgid "Switch to 720p video"
 msgstr "Cambiar a video 720p"
 
@@ -23172,9 +23178,6 @@ msgstr "Sincronizar hora usando"
 
 msgid "Synchronize system time using transponder or Internet."
 msgstr "Sincronizar hora de sistema mediante transpondedor o Internet."
-
-msgid "Synchronous"
-msgstr "Síncrono"
 
 msgid "Syrian Arab Republic"
 msgstr "República Árabe Siria"
@@ -23557,6 +23560,9 @@ msgstr "El comando para encender desde reposo se enviará múltiples veces."
 msgid "The continuation recording could not be identified safely. Both recordings have been kept and will not be merged."
 msgstr "No se ha identificado la grabación continua. Ambas grabaciones se han conservado y no se fusionarán."
 
+msgid "The control word received does not open this channel"
+msgstr "La palabra de control recibida no abre este canal"
+
 msgid "The current time shift buffer is no longer available."
 msgstr "El búfer de time shift actual ya no está disponible."
 
@@ -23598,6 +23604,9 @@ msgstr "El temporizador programado quiere poner el %s %s to %s.\n\nPulsa OK para
 
 msgid "The EPGSearch plugin is not installed!\nPlease install it."
 msgstr "El plugin de búsquedas EPG no está instalado.\nPor favor, instálalo."
+
+msgid "The fan switches on when the SoC or the RAM reaches this temperature and off again %d °C below it."
+msgstr "El ventilador se enciende cuando el SoC o la RAM alcanza esta temperatura y se apaga %d °C por debajo de ella."
 
 msgid "The file '%s' has been changed. Do you want to discard the changes?"
 msgstr "El archivo '%s' se ha modificado. ¿Quieres descartar los cambios?"
@@ -25151,9 +25160,6 @@ msgstr "No es posible actualizar el búfer de time shift."
 
 msgid "Unable to validate the Unicable position for LNB %d: %s!"
 msgstr "¡No se ha podido validar la posición Unicable para el LNB %d: %s!"
-
-msgid "Unable to write the time shift event information."
-msgstr "No es posible escribir la información del evento de time shift."
 
 msgid "Unattended upgrade without GUI"
 msgstr "Actualización desatendida sin interfaz"
@@ -26799,6 +26805,9 @@ msgstr "Cuando está habilitada, la función de time shift se inicia automática
 msgid "When enabled, turn on the software descrambling of CSA-ALT services."
 msgstr "Si está habilitado, activa el descifrado por software de los canales CSA-ALT."
 
+msgid "When enabled, turn on the software descrambling of CSA-ALT services. Takes effect with the next channel switch."
+msgstr "Cuando está habilitado, activa el descifrado por software de canales CSA-ALT. Toma efecto con el siguiente cambio de canal."
+
 msgid "When enabled, unused time shift buffers are deleted when changing services. When disabled, the buffers are managed as normal. Keeping temporary buffers does not create permanent recordings. Saved recordings are not affected."
 msgstr "Cuando está habilitada, los búferes de time shift no utilizados se eliminan al cambiar de servicio. Cuando está deshabilitada, los búferes se gestionan de forma habitual. Mantener búferes temporales no crea grabaciones permanentes. Las grabaciones guardadas no se ven afectadas."
 
@@ -27334,9 +27343,6 @@ msgstr "Tu receptor puede usar un rango de búsqueda optimizado SCPC. Consulta e
 
 msgid "Your receiver can use tone amplitude. Consult your receiver's manual for more information."
 msgstr "Tu receptor puede usar amplitud de tono. Consulte el manual de su receptor para obtener más información."
-
-msgid "Your receiver does not have an Internet connection"
-msgstr "Tu receptor no tiene conexión a Internet"
 
 msgid "Your Receiver has a Software problem detected. Since the last reboot it has occurred %d times.\n"
 msgstr "Tu receptor tiene un problema de software. Ha ocurrido %d veces desde el último reinicio.\n"
