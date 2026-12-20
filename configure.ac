@@ -240,6 +240,8 @@ AS_IF([test "$BOXTYPE" == "dm820"],[AC_DEFINE(HWDM820, 1,[dm820])])
 AS_IF([test "$BOXTYPE" == "dm520" -o "$BOXTYPE" == "dm525"],[AC_DEFINE(HWDM520, 1,[dm520])])
 AS_IF([test "$BOXTYPE" == "dm900"],[AC_DEFINE(HWDM900, 1,[dm900])])
 AS_IF([test "$BOXTYPE" == "dm920"],[AC_DEFINE(HWDM920, 1,[dm920])])
+AS_IF([test "$BOXTYPE" == "dm7080" -o "$BOXTYPE" == "dm820" -o "$BOXTYPE" == "dm7435"],[AC_DEFINE(HWDM7435, 1,[Dreambox BCM7435])])
+AS_IF([test "$BOXTYPE" == "dm900" -o "$BOXTYPE" == "dm920" -o "$BOXTYPE" == "dm7252s"],[AC_DEFINE(HWDM7252S, 1,[Dreambox BCM7252S])])
 AS_IF([test "$BOXTYPE" == "dm800se"],[AC_DEFINE(HWDM800SE, 1,[dm800se])])
 AS_IF([test "$BOXTYPE" == "dm500hd"],[AC_DEFINE(HWDM500HD, 1,[dm500hd])])
 AS_IF([test "$BOXTYPE" == "dm800sev2"],[AC_DEFINE(HWDM800SEV2, 1,[dm800sev2])])
@@ -645,7 +647,7 @@ V3DPLATFORM_LIBS=""
 
 is_vuplus_egl_box=no
 case "$BOXTYPE" in
-  vu7376duo|vu7376|vuuno4k|vuuno4kse|vuzero4k)
+  vu7376duo|vu7376|vuduo4k|vuduo4kse|vuuno4k|vuuno4kse|vuzero4k)
     is_vuplus_egl_box=yes
     ;;
 esac
@@ -677,7 +679,7 @@ esac
 
 is_dreambcm_egl_box=no
 case "$BOXTYPE" in
-  dm520|dm525|dm7435|dm7252s)
+  dm520|dm525|dm7080|dm820|dm7435|dm900|dm920|dm7252s)
     is_dreambcm_egl_box=yes
     ;;
 esac

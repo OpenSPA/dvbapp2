@@ -29,24 +29,25 @@ machine has `e2egl` in `MACHINE_FEATURES` and then also depends on
 
 `configure.ac` looks up `egl` and `glesv2` via pkg-config (falling back to
 `-lEGL`/`-lGLESv2`) and selects the native window integration from
-`$BOXTYPE`. After the machine consolidation `BOXTYPE` is the platform name for
-consolidated machines (`dms922x`, `dm7252s`, `dm7435`, `vu7376`, `vu7376duo`,
-`ocmv200`, `abmv200`, `ed72604`, ...); single boxes still use the box name.
+`$BOXTYPE`. OpenSPA also accepts individual machine names for the Duo 4K,
+Duo 4K SE, DM7080, DM820, DM900 and DM920 alongside OpenATV's consolidated
+platform names. Other consolidated platforms still use their platform names.
 
 | configure list | Define / conditional | Provider | `BOXTYPE` values |
 | --- | --- | --- | --- |
-| `DREAMNEXTGEN` | `DREAMNEXTGEN` | `amlogic` + `AmlogicFramebufferOutput` | `dms922x` |
-| `is_vuplus_egl_box` | `HAVE_VUPLUS_EGL` (needs `nxpl`) | `vuplus` | `vu7376duo vu7376 vuuno4k vuuno4kse vuzero4k` |
+| `DREAMNEXTGEN` | `DREAMNEXTGEN` | `amlogic` + `AmlogicFramebufferOutput` | `dreamone dreamtwo dms922x` |
+| `is_vuplus_egl_box` | `HAVE_VUPLUS_EGL` (needs `nxpl`) | `vuplus` | `vu7376duo vu7376 vuduo4k vuduo4kse vuuno4k vuuno4kse vuzero4k` |
 | `is_vuplus_mips_egl_box` | `HAVE_VUPLUS_MIPSEL_EGL` (needs `libvupl`) | `vuplus_mips` | `vuduo2 vusolo2 vusolose` |
 | `is_nxpl_egl_box` | `HAVE_NXPL_EGL` (needs `nxpl`) | `nxpl` | `et10000 et1x000 triplex hd2400 8100s gb7252 gb72604 dags72604 hd51 vs1500 h7 h17 sf4008 vuduo4klite`, plus `MACHINEBUILD=formuler1` |
 | `is_v3dplatform_egl_box` | `HAVE_V3DPLATFORM_EGL` (needs `v3dplatform`) | `v3dplatform` | `ed72604 xc7346` |
-| `is_dreambcm_egl_box` | `HAVE_DREAMBCM_EGL`, adds `-DBROADCOM_PLATFORM` | `dreambcm` | `dm520 dm525 dm7435 dm7252s` |
+| `is_dreambcm_egl_box` | `HAVE_DREAMBCM_EGL`, adds `-DBROADCOM_PLATFORM` | `dreambcm` | `dm520 dm525 dm7080 dm820 dm7435 dm900 dm920 dm7252s` |
 | `is_hisilicon_egl_box` | `HAVE_HISILICON_EGL` | `hisilicon` | the HiSilicon list in `configure.ac` (`u5 ... u57`, `ocmv200`, `abmv200`, `gbmv200`, `sfx6008`, `h9`, `hd60`, ...) |
 
-With `--with-egl`, configure fails if EGL/GLESv2 or the platform library
-required for the box (`nxpl`, `libvupl`, `v3dplatform`) is missing. `gb7252`
-and `vuduo4klite` additionally define `E2EGL_NXPL_SYNC_FB_DST` (see "OSD
-position").
+With `--with-egl`, configure requires the platform library for the box
+(`nxpl`, `libvupl`, `v3dplatform`). If EGL/GLESv2 pkg-config files are missing,
+it falls back to `-lEGL`/`-lGLESv2`; missing libraries may fail at link time.
+`gb7252` and `vuduo4klite` additionally define `E2EGL_NXPL_SYNC_FB_DST` (see
+"OSD position").
 
 `HAVE_GLES3` is defined only if `GLES3/gl3.h` exists **and** a test program
 calling `glGenVertexArrays`/`glBindVertexArray` links, because some SDKs ship
