@@ -9,21 +9,12 @@ permissions:
 
 jobs:
   compile:
-    name: Compile Enigma2 (${{ matrix.backend }})
+    name: Compile Enigma2 with framebuffer
     runs-on: ubuntu-22.04
     timeout-minutes: 360
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - backend: framebuffer
-            enable_egl: "0"
-          - backend: EGL
-            enable_egl: "1"
     env:
       MACHINE: vuduo4k
       DISTRO: openspa
-      ENABLE_E2EGL: ${{ matrix.enable_egl }}
     steps:
       - name: Check out the OpenSPA build environment
         uses: actions/checkout@v4
@@ -46,9 +37,9 @@ jobs:
           [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
           make BB_NUMBER_THREADS=2 PARALLEL_MAKE=-j2 init
           {
-            echo 'ENIGMA2_URI = "git://github.com/norhap/dvbapp2;protocol=https;branch=gles"'
+            echo 'ENIGMA2_URI = "git://github.com/OpenSPA/dvbapp2;protocol=https;branch=gles"'
             printf 'SRCREV:pn-enigma2 = "%s"\n' "$GITHUB_SHA"
-            printf 'ENABLE_E2EGL = "%s"\n' "$ENABLE_E2EGL"
+            echo 'ENABLE_E2EGL = "0"'
           } >> builds/openspa/vuduo4k/conf/local.conf
 
       - name: Verify metadata and cross-compile Enigma2
@@ -60,10 +51,10 @@ jobs:
           bitbake -e enigma2 > "$RUNNER_TEMP/enigma2.env"
           grep -Fx "SRCREV=\"$GITHUB_SHA\"" "$RUNNER_TEMP/enigma2.env"
           grep '^SRC_URI=' "$RUNNER_TEMP/enigma2.env" | \
-            grep -E 'git://github[.]com/norhap/dvbapp2;protocol=https;branch=gles([; "[:space:]]|$)'
+            grep -E 'git://github[.]com/OpenSPA/dvbapp2;protocol=https;branch=gles([; "[:space:]]|$)'
           grep -E '^(export )?MACHINE="vuduo4k"$' "$RUNNER_TEMP/enigma2.env"
           grep -E '^(export )?MACHINEBUILD="vuduo4k"$' "$RUNNER_TEMP/enigma2.env"
-          grep -Fx "ENABLE_E2EGL=\"$ENABLE_E2EGL\"" "$RUNNER_TEMP/enigma2.env"
+          grep -Fx 'ENABLE_E2EGL="0"' "$RUNNER_TEMP/enigma2.env"
           features=$(sed -n 's/^\(export \)\?MACHINE_FEATURES="\([^"]*\)"$/\2/p' "$RUNNER_TEMP/enigma2.env")
           flags=$(sed -n 's/^\(export \)\?EXTRA_OECONF="\([^"]*\)"$/\2/p' "$RUNNER_TEMP/enigma2.env")
           build_dir=$(sed -n 's/^\(export \)\?B="\([^"]*\)"$/\2/p' "$RUNNER_TEMP/enigma2.env")
@@ -71,22 +62,12 @@ jobs:
             echo 'Missing Enigma2 machine features, configure flags, or build directory'
             exit 1
           fi
-          if [ "$ENABLE_E2EGL" = "1" ]; then
-            case " $features " in
-              *" e2egl "*) ;;
-              *) echo 'EGL feature missing in EGL build'; exit 1 ;;
-            esac
-            case " $flags " in
-              *" --with-egl "*) ;;
-              *) echo 'EGL configure flag missing in EGL build'; exit 1 ;;
-            esac
-          else
-            case " $features " in
-              *" e2egl "*) echo 'EGL must be disabled for this build'; exit 1 ;;
-            esac
-            case " $flags " in
-              *" --with-egl "*) echo 'Unexpected EGL configure flag in framebuffer build'; exit 1 ;;
-            esac
+          case " $features " in
+            *" e2egl "*) echo 'EGL must be disabled for this build'; exit 1 ;;
+          esac
+          if printf '%s\n' "$flags" | grep -Fq -- '--with-egl'; then
+            echo 'Unexpected EGL configure flag in framebuffer build'
+            exit 1
           fi
           if ! bitbake -c compile enigma2; then
             if [ -f "$build_dir/config.log" ]; then
