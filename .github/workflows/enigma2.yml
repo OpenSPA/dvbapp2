@@ -2,18 +2,19 @@ name: enigma2 build
 
 on:
   push:
-    branches: [ master ]
+    branches: [ master, gles ]
   pull_request:
-    branches: [ master ]
+    branches: [ master, gles ]
+  workflow_dispatch:
 
 jobs:
   build:
-    name: Build enigma2
+    name: Build enigma2 (Python ${{ matrix.python }})
     runs-on: ubuntu-24.04
     strategy:
       matrix:
         gcc: [14]
-        python: ['3.13']
+        python: ['3.13', '3.14']
     steps:
       - name: Install prerequisites
         run: |
@@ -100,9 +101,10 @@ jobs:
           CXX: "g++-${{ matrix.gcc }}"
         run: |
           pip3 install six
+          python -c "import sys; assert '.'.join(map(str, sys.version_info[:2])) == '${{ matrix.python }}', sys.version"
           echo "compiling enigma2"
           autoreconf -i
-          ./configure --with-libsdl=no --with-boxtype=nobox --enable-dependency-tracking ac_cv_prog_c_openmp=-fopenmp --with-gstversion=1.0 --with-textlcd
+          PYTHON="$(command -v python)" ./configure --with-libsdl=no --with-boxtype=nobox --enable-dependency-tracking ac_cv_prog_c_openmp=-fopenmp --with-gstversion=1.0 --with-textlcd
           make
           python -m compileall .
           echo done!
