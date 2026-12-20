@@ -1,4 +1,4 @@
-name: OpenSPA gles Vu+ Duo 4K cross-build
+name: OpenSPA gles Vu+ Uno 4K SE cross-build
 
 on:
   push:
@@ -21,7 +21,7 @@ jobs:
           - backend: EGL
             enable_egl: "1"
     env:
-      MACHINE: vuduo4k
+      MACHINE: vuuno4kse
       DISTRO: openspa
       DISTRO_TYPE: release
       ENABLE_E2EGL: ${{ matrix.enable_egl }}
@@ -50,11 +50,11 @@ jobs:
             echo 'ENIGMA2_URI = "git://github.com/norhap/dvbapp2;protocol=https;branch=gles"'
             printf 'SRCREV:pn-enigma2 = "%s"\n' "$GITHUB_SHA"
             printf 'ENABLE_E2EGL = "%s"\n' "$ENABLE_E2EGL"
-          } >> builds/openspa/release/vuduo4k/conf/local.conf
+          } >> builds/openspa/release/vuuno4kse/conf/local.conf
 
       - name: Verify metadata and cross-compile Enigma2
         run: |
-          cd builds/openspa/release/vuduo4k
+          cd builds/openspa/release/vuuno4kse
           . ./env.source
           # A fresh runner has no offline source cache if OpenSPA's connectivity probe fails.
           unset BB_SRCREV_POLICY
@@ -62,8 +62,8 @@ jobs:
           grep -Fx "SRCREV=\"$GITHUB_SHA\"" "$RUNNER_TEMP/enigma2.env"
           grep '^SRC_URI=' "$RUNNER_TEMP/enigma2.env" | \
             grep -E 'git://github[.]com/norhap/dvbapp2;protocol=https;branch=gles([; "[:space:]]|$)'
-          grep -E '^(export )?MACHINE="vuduo4k"$' "$RUNNER_TEMP/enigma2.env"
-          grep -E '^(export )?MACHINEBUILD="vuduo4k"$' "$RUNNER_TEMP/enigma2.env"
+          grep -E '^(export )?MACHINE="vuuno4kse"$' "$RUNNER_TEMP/enigma2.env"
+          grep -E '^(export )?MACHINEBUILD="vuuno4kse"$' "$RUNNER_TEMP/enigma2.env"
           grep -Fx "ENABLE_E2EGL=\"$ENABLE_E2EGL\"" "$RUNNER_TEMP/enigma2.env"
           features=$(bitbake-getvar -r enigma2 --value MACHINE_FEATURES)
           flags=$(bitbake-getvar -r enigma2 --value EXTRA_OECONF)
