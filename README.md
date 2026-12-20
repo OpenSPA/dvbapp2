@@ -22,6 +22,10 @@
 
 > and a lot more...
 
+## Experimental gles branch CI ##
+
+Pushes to `gles` cross-compile Enigma2 for Vu+ Duo 4K using a pinned OpenSPA
+build environment. This check uses framebuffer, not EGL, and does not create an image.
 
 ----------
 

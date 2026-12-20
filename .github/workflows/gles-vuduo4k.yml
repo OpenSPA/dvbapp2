@@ -1,0 +1,88 @@
+name: OpenSPA gles Vu+ Duo 4K cross-build
+
+on:
+  push:
+    branches: [gles]
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    name: Compile Enigma2 with framebuffer
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    env:
+      MACHINE: vuduo4k
+      DISTRO: openspa
+    steps:
+      - name: Check out the OpenSPA build environment
+        uses: actions/checkout@v4
+        with:
+          repository: Evoxx/openspa-8.7
+          ref: ac666b0783edbcf7d4167e331cf2190ac827b017
+          submodules: true
+          persist-credentials: false
+
+      - name: Install BitBake host tools
+        run: |
+          sudo apt-get -q update
+          sudo apt-get install -y build-essential ccache chrpath cmake cpio curl default-jre-headless \
+            diffstat fakeroot file gawk gettext git git-lfs iputils-ping locales lz4 python-is-python3 \
+            python3-git python3-html5lib python3-jinja2 python3-pexpect python3-setuptools \
+            python3-subunit quilt rpcsvc-proto socat sshpass subversion texinfo unzip wget xz-utils zip zstd
+
+      - name: Prepare isolated build
+        run: |
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          make BB_NUMBER_THREADS=2 PARALLEL_MAKE=-j2 init
+          {
+            echo 'ENIGMA2_URI = "git://github.com/OpenSPA/dvbapp2;protocol=https;branch=gles"'
+            printf 'SRCREV:pn-enigma2 = "%s"\n' "$GITHUB_SHA"
+            echo 'ENABLE_E2EGL = "0"'
+          } >> builds/openspa/vuduo4k/conf/local.conf
+
+      - name: Verify metadata and cross-compile Enigma2
+        run: |
+          cd builds/openspa/vuduo4k
+          . ./env.source
+          # A fresh runner has no offline source cache if OpenSPA's connectivity probe fails.
+          unset BB_SRCREV_POLICY
+          bitbake -e enigma2 > "$RUNNER_TEMP/enigma2.env"
+          grep -Fx "SRCREV=\"$GITHUB_SHA\"" "$RUNNER_TEMP/enigma2.env"
+          grep '^SRC_URI=' "$RUNNER_TEMP/enigma2.env" | \
+            grep -E 'git://github[.]com/OpenSPA/dvbapp2;protocol=https;branch=gles([; "[:space:]]|$)'
+          grep -E '^(export )?MACHINE="vuduo4k"$' "$RUNNER_TEMP/enigma2.env"
+          grep -E '^(export )?MACHINEBUILD="vuduo4k"$' "$RUNNER_TEMP/enigma2.env"
+          grep -Fx 'ENABLE_E2EGL="0"' "$RUNNER_TEMP/enigma2.env"
+          features=$(sed -n 's/^\(export \)\?MACHINE_FEATURES="\([^"]*\)"$/\2/p' "$RUNNER_TEMP/enigma2.env")
+          flags=$(sed -n 's/^\(export \)\?EXTRA_OECONF="\([^"]*\)"$/\2/p' "$RUNNER_TEMP/enigma2.env")
+          build_dir=$(sed -n 's/^\(export \)\?B="\([^"]*\)"$/\2/p' "$RUNNER_TEMP/enigma2.env")
+          if [ -z "$features" ] || [ -z "$flags" ] || [ -z "$build_dir" ]; then
+            echo 'Missing Enigma2 machine features, configure flags, or build directory'
+            exit 1
+          fi
+          case " $features " in
+            *" e2egl "*) echo 'EGL must be disabled for this build'; exit 1 ;;
+          esac
+          if printf '%s\n' "$flags" | grep -Fq -- '--with-egl'; then
+            echo 'Unexpected EGL configure flag in framebuffer build'
+            exit 1
+          fi
+          if ! bitbake -c compile enigma2; then
+            if [ -f "$build_dir/config.log" ]; then
+              echo "--- Configure errors from $build_dir/config.log ---"
+              if ! grep -i -C 3 -E 'fatal error:|undefined reference|cannot find -l|configure(:[0-9]+)?: error:' \
+                "$build_dir/config.log" | tail -n 120; then
+                echo 'No matching configure errors found in config.log'
+              fi
+            fi
+            exit 1
+          fi
+          binary="$build_dir/main/enigma2"
+          if [ ! -f "$binary" ]; then
+            echo "Enigma2 binary not found: $binary"
+            exit 1
+          fi
+          file "$binary"
+          file "$binary" | grep -E 'ELF 32-bit.*ARM'
