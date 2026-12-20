@@ -65,9 +65,9 @@ jobs:
           grep -E '^(export )?MACHINE="vuduo4k"$' "$RUNNER_TEMP/enigma2.env"
           grep -E '^(export )?MACHINEBUILD="vuduo4k"$' "$RUNNER_TEMP/enigma2.env"
           grep -Fx "ENABLE_E2EGL=\"$ENABLE_E2EGL\"" "$RUNNER_TEMP/enigma2.env"
-          features=$(sed -n 's/^\(export \)\?MACHINE_FEATURES="\([^"]*\)"$/\2/p' "$RUNNER_TEMP/enigma2.env")
-          flags=$(sed -n 's/^\(export \)\?EXTRA_OECONF="\([^"]*\)"$/\2/p' "$RUNNER_TEMP/enigma2.env")
-          build_dir=$(sed -n 's/^\(export \)\?B="\([^"]*\)"$/\2/p' "$RUNNER_TEMP/enigma2.env")
+          features=$(bitbake-getvar -r enigma2 --value MACHINE_FEATURES)
+          flags=$(bitbake-getvar -r enigma2 --value EXTRA_OECONF)
+          build_dir=$(bitbake-getvar -r enigma2 --value B)
           if [ -z "$features" ] || [ -z "$flags" ] || [ -z "$build_dir" ]; then
             echo 'Missing Enigma2 machine features, configure flags, or build directory'
             exit 1
