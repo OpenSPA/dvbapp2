@@ -2416,7 +2416,7 @@ msgstr "Võimaldab vastuvõtjal regulaarselt salvestada EPG andmeid."
 msgid "Allows the TV remote to be used to control the receiver."
 msgstr ""
 
-msgid "Allows you to adjust the amount of time the resolution information display on screen."
+msgid "Allows you to adjust how long the resolution information is displayed on screen."
 msgstr "Võimaldab määrata aega, mille jooksul  ekraanilahutuse andmeid ekraanil näidatakse."
 
 msgid "Allows you to enable the GStreamer debug log. They contain very detailed information of everything the GStreamer system does."
@@ -3264,7 +3264,7 @@ msgstr "Baski"
 msgid "Battery"
 msgstr ""
 
-msgid "Before changing these settings try to disable any overscan settings on th TV / display screen. To calibrate the On-Screen-Display (OSD) adjust the position and size values until the red box is *just* visible and touches the edges of the screen."
+msgid "Before changing these settings try to disable any overscan settings on the TV / display screen. To calibrate the On-Screen-Display (OSD) adjust the position and size values until the red box is *just* visible and touches the edges of the screen."
 msgstr ""
 
 msgid "Begin time"
@@ -3959,7 +3959,7 @@ msgid "Cancel any changed tags and exit"
 msgstr ""
 
 #, fuzzy
-msgid "Cancel any changes the active locale/language and exit all menus"
+msgid "Cancel any changes to the active locale/language and exit all menus"
 msgstr "Kanalivalik"
 
 #, fuzzy
@@ -4423,7 +4423,7 @@ msgid "Choice List Selection Actions"
 msgstr ""
 
 #, python-format
-msgid "Choice where to put \"%s\""
+msgid "Choose where to put \"%s\""
 msgstr "Vali \"%s\" asukoht"
 
 msgid "Choose Tuner"
@@ -4609,7 +4609,7 @@ msgstr "Klooni telepilt esipaneelile"
 msgid "Close"
 msgstr "Sulge"
 
-msgid "Close CA device at programm end"
+msgid "Close CA device at program end"
 msgstr ""
 
 msgid "Close PiP on exit"
@@ -6290,7 +6290,7 @@ msgid "Default"
 msgstr "Vaikimisi"
 
 #
-msgid "Default  (keymap.xml)"
+msgid "Default (keymap.xml)"
 msgstr "Vaikimisi  (keymap.xml)"
 
 msgid "Default 'After event' *"
@@ -6700,7 +6700,7 @@ msgid "Deselect only highlighted file"
 msgstr ""
 
 #, python-format
-msgid "Deselected packages usually occur because those packaged are incompatible with existing packages. While this is mostly harmless it is possible that your %s %s may experience issues."
+msgid "Deselected packages usually occur because those packages are incompatible with existing packages. While this is mostly harmless it is possible that your %s %s may experience issues."
 msgstr ""
 
 msgid "Destination of fallback remote receiver for ATSC"
@@ -8583,7 +8583,7 @@ msgstr ""
 msgid "Error: There was an issue in the reset of the feeds! Please reboot the %s %s and check the file system for any errors before trying this command again."
 msgstr ""
 
-msgid "Error: Unable to check existing mounts so the HDD replacement has not be changed!"
+msgid "Error: Unable to check existing mounts so the HDD replacement has not been changed!"
 msgstr ""
 
 msgid "Error: Unable to create the additional STARTUP files!"
@@ -8595,7 +8595,7 @@ msgstr ""
 msgid "Error: Unable to create the required directories on the target device (e.g. USB stick or hard disk)! Please verify device and try again."
 msgstr "Nõutud kataloogide loomine andmekandjal (USB pulk või kõvaketas) nurjus. Kontrolli andmekandjaid ja proovi uuesti!"
 
-msgid "Error: Unable to read the UUID of the new MultiBoot partition so the STARTUP files has not been changed!"
+msgid "Error: Unable to read the UUID of the new MultiBoot partition so the STARTUP files have not been changed!"
 msgstr ""
 
 #, python-format
@@ -13180,7 +13180,7 @@ msgstr ""
 msgid "Native"
 msgstr "Loomulik"
 
-msgid "Native name (Ascdending)"
+msgid "Native name (Ascending)"
 msgstr ""
 
 msgid "Native name (Descending)"
@@ -13399,7 +13399,7 @@ msgid "Network-ID"
 msgstr ""
 
 #
-msgid "Neutrino  (keymap.ntr)"
+msgid "Neutrino (keymap.ntr)"
 msgstr "Neutrino  (keymap.ntr)"
 
 msgid "Never"
@@ -13564,10 +13564,7 @@ msgstr ""
 msgid "No Name"
 msgstr ""
 
-msgid ""
-"No Settings loaded !!\n"
-"\n"
-"Please install first a settinglist"
+msgid "No settings loaded!\n\nPlease install a settings list first."
 msgstr ""
 "Kanalinimekirja ei laaditud!!\n"
 "\n"
@@ -14852,7 +14849,7 @@ msgstr "Paus/taasesitus"
 msgid "Pausing"
 msgstr "kasutuses:"
 
-msgid "Peak load (max queued requests per workerthread)"
+msgid "Peak load (max queued requests per worker thread)"
 msgstr "Tippkoormus (suurim päringute arv lõime kohta)"
 
 msgid "Percentage"
@@ -17042,7 +17039,7 @@ msgstr ""
 msgid "Restart network and remount connections"
 msgstr "Võrgu taaskäivitus ja ühenduste uuesti haakimine"
 
-msgid "Restart network to with current setup"
+msgid "Restart network with current setup"
 msgstr "Taaskäivita võrk kasutades aktiivseid seadeid"
 
 msgid "Restart test"
@@ -19251,7 +19248,7 @@ msgstr "Senegal"
 msgid "Sensibility skips"
 msgstr ""
 
-msgid "Seperate titles with a main menu"
+msgid "Separate titles with a main menu"
 msgstr "Eraldi salvestised peamenüüga"
 
 msgid "Sequence repeat"
@@ -19766,7 +19763,7 @@ msgstr "Seadista võrguteenused (Samba, Ftp, NFS, ...)"
 msgid "Setup Plugin Browser"
 msgstr ""
 
-msgid "Setup PluginBrowser. Here you can select which Plugins are showed in the PluginBrowser"
+msgid "Set up the Plugin Browser. Here you can select which plugins are shown in the Plugin Browser."
 msgstr ""
 
 msgid "Setup Plugins"
@@ -20661,7 +20658,7 @@ msgstr ""
 msgid "Showiframe"
 msgstr ""
 
-msgid "Shows Plugins Browser. Here you can setup installed Plugin"
+msgid "Shows the Plugin Browser. Here you can set up installed plugins."
 msgstr "Avab pluginate menüü. Siin saab paigaldatud plugina käivitada"
 
 msgid "Shows a QR code to open the online manual on your phone or PC"
@@ -21009,7 +21006,7 @@ msgid "Slot count"
 msgstr ""
 
 #, python-format
-msgid "Slots have been extended by %d..\n"
+msgid "Slots have been extended by %d.\n"
 msgstr ""
 
 msgid "Slovak"
@@ -21191,7 +21188,7 @@ msgstr "MiniDLNA on seadistamata"
 msgid "Sorry feeds are down for maintenance, please try again later."
 msgstr "Toimuvad serverite hooldetööd. Proovi hiljem uuesti."
 
-msgid "Sorry it is only possible to record 2 channels at once!"
+msgid "Sorry, it is only possible to record 2 channels at once!"
 msgstr "Kahjuks saab salvestada korraga ainult 2 kanalit"
 
 #
@@ -22389,7 +22386,7 @@ msgid "The %s %s stores the EPG data every selected number of hours."
 msgstr "%s %s salvestab EPG andmed iga (tund)."
 
 #, python-format
-msgid "The %s %s will reboot within 1 seconds."
+msgid "The %s %s will reboot within 1 second."
 msgstr ""
 
 #, python-format
@@ -23035,7 +23032,7 @@ msgstr "See valik määrab üldise viiteaja stereo heliga heliribadele."
 msgid "This option set the level of suppression of mosquito noise (Mosquito Noise is random aliasing as a result of strong compression). Obviously this goes at the cost of picture details."
 msgstr "See valik määrab moskiitomüra summutamise taseme. Seda tehakse pildi üksikasjade arvelt."
 
-msgid "This option sets  the picture contrast."
+msgid "This option sets the picture contrast."
 msgstr "See valik määrab pildi kontrasti."
 
 msgid "This option sets the picture brightness."
@@ -23850,7 +23847,7 @@ msgstr "ÜLES/ALLA nuppude vajutus"
 msgid "UP/DOWN buttons also for 'all up/down'"
 msgstr "Üles/Alla nupud on ka 'Kõik üles/alla'"
 
-msgid "UP80  (keymap.u80)"
+msgid "UP80 (keymap.u80)"
 msgstr "UP80  (keymap.u80)"
 
 msgid "URL"
@@ -24537,7 +24534,7 @@ msgid "Used:"
 msgstr "Kasutusel:"
 
 #
-msgid "User  (keymap.usr)"
+msgid "User (keymap.usr)"
 msgstr "Kasutaja  (keymap.usr)"
 
 msgid "User - Bouquets"
@@ -25825,7 +25822,7 @@ msgstr ""
 msgid "Your current collection will get lost!"
 msgstr "Praegune valimik hävib!"
 
-msgid "Your email address is used to login to IceTV services."
+msgid "Your email address is used to log in to IceTV services."
 msgstr ""
 
 msgid "Your existing IceTV password."

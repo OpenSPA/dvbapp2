@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA Enigma2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 23:00+0100\n"
+"POT-Creation-Date: 2026-12-22 21:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1704,7 +1704,7 @@ msgstr ""
 msgid "Allows the TV remote to be used to control the receiver."
 msgstr ""
 
-msgid "Allows you to adjust the amount of time the resolution information display on screen."
+msgid "Allows you to adjust how long the resolution information is displayed on screen."
 msgstr ""
 
 msgid "Allows you to enable the debug log. They contain very detailed information of everything the system does."
@@ -2583,7 +2583,7 @@ msgstr ""
 msgid "BDMV Compatible Blu-ray disk (HDTV only)"
 msgstr ""
 
-msgid "Before changing these settings try to disable any overscan settings on th TV / display screen. To calibrate the On-Screen-Display (OSD) adjust the position and size values until the red box is *just* visible and touches the edges of the screen."
+msgid "Before changing these settings try to disable any overscan settings on the TV / display screen. To calibrate the On-Screen-Display (OSD) adjust the position and size values until the red box is *just* visible and touches the edges of the screen."
 msgstr ""
 
 msgid "Begin time"
@@ -2677,6 +2677,12 @@ msgid "Blacklist"
 msgstr ""
 
 msgid "Blank screen"
+msgstr ""
+
+msgid "Blink the display while recording"
+msgstr ""
+
+msgid "Blink the entire front panel display during recordings. This does not affect the REC symbol or the clock separator."
 msgstr ""
 
 msgid "Blink the power LED while recording"
@@ -3166,10 +3172,10 @@ msgstr ""
 msgid "Cancel any changed tags and exit"
 msgstr ""
 
-msgid "Cancel any changes the active locale/language and exit all menus"
+msgid "Cancel any changes to the active locale/language and exit"
 msgstr ""
 
-msgid "Cancel any changes to the active locale/language and exit"
+msgid "Cancel any changes to the active locale/language and exit all menus"
 msgstr ""
 
 msgid "Cancel any text changes and exit"
@@ -3724,9 +3730,6 @@ msgstr ""
 msgid "Choice List Selection Actions"
 msgstr ""
 
-msgid "Choice where to put \"%s\""
-msgstr ""
-
 msgid "Choose \"No\" to delete it"
 msgstr ""
 
@@ -3791,6 +3794,9 @@ msgid "Choose what you want the button '0' to do when PiP is active."
 msgstr ""
 
 msgid "Choose where to mount your devices to:"
+msgstr ""
+
+msgid "Choose where to put \"%s\""
 msgstr ""
 
 msgid "Choose which level of menu/setting's to display. 'Expert'-level shows all items."
@@ -3930,7 +3936,7 @@ msgstr ""
 msgid "Close bouquet list."
 msgstr ""
 
-msgid "Close CA device at programm end"
+msgid "Close CA device at program end"
 msgstr ""
 
 msgid "Close dialog"
@@ -5442,13 +5448,13 @@ msgstr ""
 msgid "default"
 msgstr ""
 
-msgid "Default  (keymap.xml)"
-msgstr ""
-
 msgid "Default 'After event' *"
 msgstr ""
 
 msgid "Default 'Timer type' *"
+msgstr ""
+
+msgid "Default (keymap.xml)"
 msgstr ""
 
 msgid "Default Astra (13e-19e)"
@@ -5859,7 +5865,7 @@ msgstr ""
 msgid "Deselect only highlighted file"
 msgstr ""
 
-msgid "Deselected packages usually occur because those packaged are incompatible with existing packages. While this is mostly harmless it is possible that your %s %s may experience issues."
+msgid "Deselected packages usually occur because those packages are incompatible with existing packages. While this is mostly harmless it is possible that your %s %s may experience issues."
 msgstr ""
 
 msgid "Destination of fallback remote receiver for ATSC"
@@ -7779,7 +7785,7 @@ msgstr ""
 msgid "Error: There was an issue in the reset of the feeds! Please reboot the %s %s and check the file system for any errors before trying this command again."
 msgstr ""
 
-msgid "Error: Unable to check existing mounts so the HDD replacement has not be changed!"
+msgid "Error: Unable to check existing mounts so the HDD replacement has not been changed!"
 msgstr ""
 
 msgid "Error: Unable to create the required directories on the target device (e.g. USB stick or hard disk)! Please verify device and try again."
@@ -12398,7 +12404,7 @@ msgstr ""
 msgid "Native"
 msgstr ""
 
-msgid "Native name (Ascdending)"
+msgid "Native name (Ascending)"
 msgstr ""
 
 msgid "Native name (Descending)"
@@ -12606,7 +12612,7 @@ msgstr ""
 msgid "Network-ID"
 msgstr ""
 
-msgid "Neutrino  (keymap.ntr)"
+msgid "Neutrino (keymap.ntr)"
 msgstr ""
 
 msgid "Never"
@@ -13983,7 +13989,7 @@ msgstr ""
 msgid "PDC"
 msgstr ""
 
-msgid "Peak load (max queued requests per workerthread)"
+msgid "Peak load (max queued requests per worker thread)"
 msgstr ""
 
 msgid "Percentage"
@@ -18306,7 +18312,7 @@ msgstr ""
 msgid "Sensibility skips"
 msgstr ""
 
-msgid "Seperate titles with a main menu"
+msgid "Separate titles with a main menu"
 msgstr ""
 
 msgid "Sequence repeat"
@@ -20299,9 +20305,6 @@ msgstr ""
 msgid "Sorry Inadyn Config is Missing"
 msgstr ""
 
-msgid "Sorry it is only possible to record 2 channels at once!"
-msgstr ""
-
 msgid "Sorry MediaScanner is not installed!"
 msgstr ""
 
@@ -20315,6 +20318,9 @@ msgid "Sorry uShare Config is Missing"
 msgstr ""
 
 msgid "Sorry, %s has not been installed!"
+msgstr ""
+
+msgid "Sorry, it is only possible to record 2 channels at once!"
 msgstr ""
 
 msgid "Sorry, no backups found!"
@@ -22174,13 +22180,13 @@ msgstr ""
 msgid "This option set the level of suppression of mosquito noise (Mosquito Noise is random aliasing as a result of strong compression). Obviously this goes at the cost of picture details."
 msgstr ""
 
-msgid "This option sets  the picture contrast."
-msgstr ""
-
 msgid "This option sets the picture brightness."
 msgstr ""
 
 msgid "This option sets the picture color space."
+msgstr ""
+
+msgid "This option sets the picture contrast."
 msgstr ""
 
 msgid "This option sets the picture flesh tones."
@@ -23276,7 +23282,7 @@ msgstr ""
 msgid "UP/DOWN buttons also for 'all up/down'"
 msgstr ""
 
-msgid "UP80  (keymap.u80)"
+msgid "UP80 (keymap.u80)"
 msgstr ""
 
 msgid "Update"
@@ -23713,7 +23719,7 @@ msgstr ""
 msgid "Used:"
 msgstr ""
 
-msgid "User  (keymap.usr)"
+msgid "User (keymap.usr)"
 msgstr ""
 
 msgid "User - Bouquets"
@@ -25029,7 +25035,7 @@ msgstr ""
 msgid "Your current collection will get lost!"
 msgstr ""
 
-msgid "Your email address is used to login to IceTV services."
+msgid "Your email address is used to log in to IceTV services."
 msgstr ""
 
 msgid "Your existing IceTV password."
