@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 23:00+0100\n"
+"POT-Creation-Date: 2026-12-22 21:39+0100\n"
 "PO-Revision-Date: 2026-10-24 21:10+0200\n"
 "Last-Translator: OpenSPA <openspateam@gmail.com>\n"
 "Language-Team: Spanish\n"
@@ -1892,8 +1892,8 @@ msgstr "Permite que tu %s %s almacene datos en el EPG periódicamente."
 msgid "Allows the TV remote to be used to control the receiver."
 msgstr "Permite controlar el receptor con el mando del televisor."
 
-msgid "Allows you to adjust the amount of time the resolution information display on screen."
-msgstr "Permite que ajustes el tiempo que la información sobre la resolución permanece en pantalla."
+msgid "Allows you to adjust how long the resolution information is displayed on screen."
+msgstr "Permite ajustar cuánto tiempo se muestra la información de resolución en pantalla."
 
 msgid "Allows you to enable the debug log. They contain very detailed information of everything the system does."
 msgstr "Te permite habilitar el historial de depuración. Contiene información muy detallada de todo lo que hace el sistema."
@@ -2840,8 +2840,8 @@ msgstr "BDMV Bludisc (títulos HDTV solo)"
 msgid "BDMV Compatible Blu-ray disk (HDTV only)"
 msgstr "BDMV Bludisc compatible (HDTV solo)"
 
-msgid "Before changing these settings try to disable any overscan settings on th TV / display screen. To calibrate the On-Screen-Display (OSD) adjust the position and size values until the red box is *just* visible and touches the edges of the screen."
-msgstr "Antes de cambiar estos ajustes, intente desactivar cualquier ajuste de overscan en la pantalla del televisor / display. Para calibrar la visualización en pantalla (OSD), ajuste los valores de posición y tamaño hasta que el cuadro rojo sea *apenas* visible y toque los bordes de la pantalla."
+msgid "Before changing these settings try to disable any overscan settings on the TV / display screen. To calibrate the On-Screen-Display (OSD) adjust the position and size values until the red box is *just* visible and touches the edges of the screen."
+msgstr "Antes de cambiar estos ajustes, intenta desactivar cualquier configuración de overscan en el televisor/pantalla. Para calibrar el On-Screen-Display (OSD), ajusta los valores de posición y tamaño hasta que el recuadro rojo sea *justo* visible y toque los bordes de la pantalla."
 
 msgid "Begin time"
 msgstr "Tiempo de inicio"
@@ -2944,6 +2944,12 @@ msgstr "lista negra"
 
 msgid "Blank screen"
 msgstr "Pantalla en blanco"
+
+msgid "Blink the display while recording"
+msgstr "Parpadeo de la pantalla durante la grabación"
+
+msgid "Blink the entire front panel display during recordings. This does not affect the REC symbol or the clock separator."
+msgstr "Parpadea toda la pantalla del panel frontal durante las grabaciones. Esto no afecta al símbolo REC ni al separador del reloj."
 
 msgid "Blink the power LED while recording"
 msgstr "Hacer parpadear el LED de encendido durante la grabación"
@@ -3440,11 +3446,11 @@ msgstr "Cancelar los cambios de los ajustes y salir de todos los menús"
 msgid "Cancel any changed tags and exit"
 msgstr "Cancelar los cambios de las etiquetas y salir"
 
-msgid "Cancel any changes the active locale/language and exit all menus"
-msgstr "Cancelar cualquier cambio del idioma regional activo y salir de todos los menús"
-
 msgid "Cancel any changes to the active locale/language and exit"
 msgstr "Cancelar cualquier cambio del idioma regional activo y salir"
+
+msgid "Cancel any changes to the active locale/language and exit all menus"
+msgstr "Cancelar cualquier cambio de la localización/idioma activo y salir de todos los menús"
 
 msgid "Cancel any text changes and exit"
 msgstr "Cancelar los cambios de texto y salir"
@@ -4046,9 +4052,6 @@ msgstr "Acciones de orden de la lista de opciones"
 msgid "Choice List Selection Actions"
 msgstr "Acciones de selección en lista de opciones"
 
-msgid "Choice where to put \"%s\""
-msgstr "Elección en dónde poner \"%s\""
-
 msgid "Choose \"No\" to delete it"
 msgstr "Seleccione \"No\" para eliminarla"
 
@@ -4132,6 +4135,9 @@ msgstr "Elige qué quieres que haga la tecla '0' cuando PIP esté activo."
 
 msgid "Choose where to mount your devices to:"
 msgstr "Elige donde montar tus dispositivos:"
+
+msgid "Choose where to put \"%s\""
+msgstr "Elegir dónde colocar \"%s\""
 
 msgid "Choose which level of menu/setting's to display. 'Expert'-level shows all items."
 msgstr "Elige qué nivel de menú y ajustes mostrar. El nivel ‘experto’ muestra todos los ajustes."
@@ -4299,6 +4305,9 @@ msgstr "Cerrar lista"
 
 msgid "Close bouquet list."
 msgstr "Cerrar lista de grupo."
+
+msgid "Close CA device at program end"
+msgstr "Cerrar dispositivo CA al final del programa"
 
 msgid "Close CA device at programm end"
 msgstr "Cerrar el dispositivo CA al final del programa"
@@ -5871,14 +5880,14 @@ msgstr "Por defecto"
 msgid "default"
 msgstr "predeterminado"
 
-msgid "Default  (keymap.xml)"
-msgstr "Predeterminado  (keymap.xml)"
-
 msgid "Default 'After event' *"
 msgstr "Por defecto 'Después del evento' *"
 
 msgid "Default 'Timer type' *"
 msgstr "Por defecto 'Tipo de temporizador' *"
+
+msgid "Default (keymap.xml)"
+msgstr "Predeterminado (keymap.xml)"
 
 msgid "Default Astra (13e-19e)"
 msgstr "Astra predeterminada (13E-19E)"
@@ -6315,8 +6324,8 @@ msgstr "Deseleccionar todos los archivos relacionados"
 msgid "Deselect only highlighted file"
 msgstr "Deseleccionar solo el archivo resaltado"
 
-msgid "Deselected packages usually occur because those packaged are incompatible with existing packages. While this is mostly harmless it is possible that your %s %s may experience issues."
-msgstr "Los paquetes deseleccionados suelen producirse porque los empaquetados son incompatibles con los existentes. Aunque en la mayoría de los casos esto es inocuo, es posible que su %s %s experimente problemas."
+msgid "Deselected packages usually occur because those packages are incompatible with existing packages. While this is mostly harmless it is possible that your %s %s may experience issues."
+msgstr "Los paquetes deseleccionados suelen ocurrir porque son incompatibles con los paquetes existentes. Aunque en la mayoría de los casos es inofensivo, es posible que tu %s %s experimente problemas."
 
 msgid "Destination of fallback remote receiver for ATSC"
 msgstr "Destino del receptor reserva para ATSC"
@@ -8409,8 +8418,8 @@ msgstr "Error: Hay un problema al escribir '%s'!"
 msgid "Error: There was an issue in the reset of the feeds! Please reboot the %s %s and check the file system for any errors before trying this command again."
 msgstr "Error: Hay un fallo en el reseteo de los feeds! Por favor, reinicia el %s %s y comprueba el sistema de archivos en busca de errores antes de intentar enviar el comando de nuevo."
 
-msgid "Error: Unable to check existing mounts so the HDD replacement has not be changed!"
-msgstr "¡Error: No se pudieron verificar los puntos de montaje existentes, por lo que no se ha realizado el cambio del disco duro!"
+msgid "Error: Unable to check existing mounts so the HDD replacement has not been changed!"
+msgstr "Error: ¡No se pueden comprobar las montajes existentes, por lo que el reemplazo del HDD no se ha cambiado!"
 
 msgid "Error: Unable to create the additional STARTUP files!"
 msgstr "Error: ¡No se pudieron crear los archivos de STARTUP adicionales!"
@@ -13387,8 +13396,8 @@ msgstr "Música nacional"
 msgid "Native"
 msgstr "Nativo"
 
-msgid "Native name (Ascdending)"
-msgstr "Nombre nativo (ascendente)"
+msgid "Native name (Ascending)"
+msgstr "Nombre nativo (Ascendente)"
 
 msgid "Native name (Descending)"
 msgstr "Nombre nativo (descendente)"
@@ -13597,8 +13606,8 @@ msgstr "Asistente de red"
 msgid "Network-ID"
 msgstr "ID de Red"
 
-msgid "Neutrino  (keymap.ntr)"
-msgstr "Neutrino  (keymap.ntr)"
+msgid "Neutrino (keymap.ntr)"
+msgstr "Neutrino (keymap.ntr)"
 
 msgid "Never"
 msgstr "Nunca"
@@ -15165,6 +15174,9 @@ msgstr "PCR PID"
 
 msgid "PDC"
 msgstr "PDC"
+
+msgid "Peak load (max queued requests per worker thread)"
+msgstr "Carga máxima (máximo de solicitudes en cola por hilo de trabajo)"
 
 msgid "Peak load (max queued requests per workerthread)"
 msgstr "Carga máxima (solicitudes máximas en cola por Workerthread)"
@@ -20009,6 +20021,9 @@ msgstr "Sensación:"
 msgid "Sensibility skips"
 msgstr "La salta la sensibilidad"
 
+msgid "Separate titles with a main menu"
+msgstr "Separar títulos con un menú principal"
+
 msgid "Seperate titles with a main menu"
 msgstr "Separar títulos con un menú principal"
 
@@ -22147,9 +22162,6 @@ msgstr "Fuentes fuera de servicio por mantenimiento. Inténtalo más tarde."
 msgid "Sorry Inadyn Config is Missing"
 msgstr "Falta la configuración de Inadyn"
 
-msgid "Sorry it is only possible to record 2 channels at once!"
-msgstr "Lo sentimos, solo se pueden grabar 2 canales a la vez!"
-
 msgid "Sorry MediaScanner is not installed!"
 msgstr "¡Lo sentimos, MediaScanner no está instalado!"
 
@@ -22167,6 +22179,9 @@ msgstr "Lo siento, no existe el destino del backup.\n\nPor favor, seleccione otr
 
 msgid "Sorry, %s has not been installed!"
 msgstr "¡Lo sentimos, %s no se ha instalado!"
+
+msgid "Sorry, it is only possible to record 2 channels at once!"
+msgstr "¡Lo sentimos, solo es posible grabar 2 canales a la vez!"
 
 msgid "Sorry, no backups found!"
 msgstr "¡Lo siento, no se han encontrado copias de seguridad!"
@@ -24150,14 +24165,14 @@ msgstr "Esta opción configura el retraso general de audio de las pistas estére
 msgid "This option set the level of suppression of mosquito noise (Mosquito Noise is random aliasing as a result of strong compression). Obviously this goes at the cost of picture details."
 msgstr "Esta opción configura el nivel de supresión de ruido de mosquito (muestreo aleatorio, resultado de una fuerte compresión). Obviamente, se reduce el detalle en la imagen."
 
-msgid "This option sets  the picture contrast."
-msgstr "Esta opción configura el contraste de la imagen."
-
 msgid "This option sets the picture brightness."
 msgstr "Esta opción configura el brillo de la imagen."
 
 msgid "This option sets the picture color space."
 msgstr "Esta opción configura el espacio de color de la imagen."
+
+msgid "This option sets the picture contrast."
+msgstr "Esta opción ajusta el contraste de la imagen."
 
 msgid "This option sets the picture flesh tones."
 msgstr "Esta opción configura los tonos de piel de la imagen."
@@ -25341,7 +25356,7 @@ msgstr "Modo del botón ARRIBA/ABAJO"
 msgid "UP/DOWN buttons also for 'all up/down'"
 msgstr "Botones ARRIBA/ABAJO también para 'todo arriba/abajo'"
 
-msgid "UP80  (keymap.u80)"
+msgid "UP80 (keymap.u80)"
 msgstr "UP80 (keymap.u80)"
 
 msgid "Update"
@@ -25821,14 +25836,11 @@ msgstr "Utilizado: "
 msgid "Used: %s\nFree: %s"
 msgstr "Usado: %s\nLibre: %s"
 
-msgid "User  (keymap.usr)"
-msgstr "Usuario  (keymap.usr)"
+msgid "User (keymap.usr)"
+msgstr "Usuario (keymap.usr)"
 
 msgid "User - Bouquets"
 msgstr "Usuario - Bouquets"
-
-msgid "User - bouquets"
-msgstr "Usuario - grupos"
 
 msgid "User comments"
 msgstr "Comentarios de usuario"
@@ -26425,7 +26437,7 @@ msgid "Warning: There is only a network drive to store the backup. This means th
 msgstr "Advertencia: Sólo hay una unidad de red para almacenar el backup. Esto significa que la restauración automática no funcionará después de la instalación. Como alternativa, monte la unidad de red después de la instalación y realice un restablecimiento de fábrica para la restauración automática."
 
 msgid "Warning: This FBC-C V1 tuner should be installed in the first slot. In the second slot only 2 of 8 demodulators may be available. "
-msgstr "Advertencia: este sintonizador FBC-C V1 debe instalarse en el primer slot. En el segunda slot sólo pueden estar disponibles 2 de 8 demoduladores. "
+msgstr "Advertencia: este sintonizador FBC-C V1 debe instalarse en el primer slot. En el segundo slot sólo pueden estar disponibles 2 de 8 demoduladores. "
 
 msgid "Warning: This is the last crash before an automatic restart is performed.\n"
 msgstr "Advertencia: Este es el último crash antes de iniciar un reinicio automático.\n"
@@ -27310,6 +27322,9 @@ msgstr "Tu archivo de configuración no está bien formado:\n%s"
 
 msgid "Your current collection will get lost!"
 msgstr "¡Tu colección actual se perderá!"
+
+msgid "Your email address is used to log in to IceTV services."
+msgstr "Tu dirección de correo electrónico se utiliza para iniciar sesión en los servicios de IceTV."
 
 msgid "Your email address is used to login to IceTV services."
 msgstr "Tu dirección de correo electrónico se usa para loguearte en los canales IceTV."
