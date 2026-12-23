@@ -27,7 +27,7 @@ jobs:
       ENABLE_E2EGL: ${{ matrix.enable_egl }}
     steps:
       - name: Check out the OE-Alliance build environment
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: oe-alliance/build-enviroment
           ref: 29c6019f638a4a4588c961f11589a5b8f2ad594d
