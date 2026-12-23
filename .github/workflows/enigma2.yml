@@ -2,9 +2,9 @@ name: enigma2 build
 
 on:
   push:
-    branches: [ master ]
+    branches: [ 8.7 ]
   pull_request:
-    branches: [ master ]
+    branches: [ 8.7 ]
 
 jobs:
   build:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       matrix:
         gcc: [14]
-        python: ['3.13']
+        python: ['3.14']
     steps:
       - name: Install prerequisites
         run: |
