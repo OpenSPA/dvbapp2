@@ -1,5 +1,5 @@
 from os import listdir, makedirs, stat, statvfs
-from os.path import isdir, isfile, join
+from os.path import isdir, isfile, join, samefile
 from re import search
 
 from enigma import eTimer
@@ -14,7 +14,7 @@ from Components.Opkg import OpkgComponent
 from Components.Pixmap import Pixmap
 from Components.Storage import EXPANDER_MOUNT
 from Components.SystemInfo import BoxInfo
-from Screens.FlashExpander import MOUNT_DEVICE, MOUNT_FILESYSTEM, MOUNT_MOUNTPOINT
+from Screens.FlashExpander import EXPANDER_DIRECTORY, MOUNT_DEVICE, MOUNT_FILESYSTEM, MOUNT_MOUNTPOINT
 from Screens.HarddiskSetup import HarddiskSelection
 from Screens.HelpMenu import ShowRemoteControl
 from Screens.MessageBox import MessageBox
@@ -259,7 +259,18 @@ class WizardStart(Wizard, ShowRemoteControl):
 		return int([line for line in memInfo if "MemFree" in line][0].split(":")[1].strip().split(maxsplit=1)[0]) // 1024
 
 	def isFlashExpanderActive(self):
-		return isdir(join(f"/{EXPANDER_MOUNT}/{EXPANDER_MOUNT}", "bin"))
+		# OpenSPA [norhap] Check FlashExpander
+		expanderDirectory = f"/{EXPANDER_MOUNT}/{EXPANDER_MOUNT}"
+		if not isdir(join(expanderDirectory, "bin")):
+			return False
+		mounts = fileReadLines("/proc/mounts", default=[], source=MODULE_NAME)
+		if not any(len(fields) > MOUNT_MOUNTPOINT and fields[MOUNT_MOUNTPOINT] == EXPANDER_DIRECTORY for fields in (line.split() for line in mounts)):
+			return False
+		try:
+			return samefile(EXPANDER_DIRECTORY, expanderDirectory)
+		except OSError as err:
+			print(f"[WizardStart] Unable to check the flash expander mount: {err}")
+			return False
 
 	def hasConfigBackup(self):  # Called by startwizard.xml's restorequestion condition.
 		backupFilename = "enigma2settingsbackup.tar.gz"
@@ -329,7 +340,7 @@ class WizardStart(Wizard, ShowRemoteControl):
 		pass
 
 	def nwAdvanceFromSelect(self):
-		self.currStep = self.getStepWithID("network" if self.nwSelectedIface is None else "nwconfig")
+		self.currStep = self.getStepWithID("flashexpander" if self.nwSelectedIface is None else "nwconfig")
 		self.afterAsyncCode()
 
 	def nwOpenSetup(self):
