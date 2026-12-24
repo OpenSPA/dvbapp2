@@ -26169,6 +26169,9 @@ msgstr "Mostrar fotos..."
 msgid "View Rass interactive"
 msgstr "Mostrar Rass interactivo"
 
+msgid "View Supported"
+msgstr "Ver soportados"
+
 msgid "View Teletext"
 msgstr "Mostrar Teletexto"
 
