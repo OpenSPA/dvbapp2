@@ -136,6 +136,8 @@ class WizardInstallSmallBox(Screen):
 		}, prio=0, description=_("Small Box Preparation Actions"))
 		self["actions"].setEnabled(False)
 		self["status"] = StaticText(_("Updating package list."))
+		self.installFailed = False  # OpenSPA [norhap] check failed packets
+		config.misc.installwizard.ipkgloaded.value = False  # OpenSPA [norhap] check failed packets
 		self.opkgComponent = OpkgComponent()
 		self.opkgComponent.addCallback(self.opkgCallback)
 		self.onLayoutFinish.append(self.layoutFinished)
@@ -147,8 +149,14 @@ class WizardInstallSmallBox(Screen):
 		# print(f"[WizardInstall] opkgCallback DEBUG: event='{self.opkgComponent.getEventText(event)}', parameter='{parameter}'.")
 		match event:
 			case self.opkgComponent.EVENT_REFRESH_DONE:
+				if parameter:  # OpenSPA [norhap] check failed packets
+					self.installFailed = True
 				self["status"].setText(_("Installing package."))
-			case self.opkgComponent.EVENT_ERROR:
+			case self.opkgComponent.EVENT_ERROR | self.opkgComponent.EVENT_SYNTAX_ERROR | self.opkgComponent.EVENT_NETWORK_ERROR | self.opkgComponent.EVENT_OPKG_IN_USE | self.opkgComponent.EVENT_CANT_INSTALL | self.opkgComponent.EVENT_OPKG_MISMATCH:  # OpenSPA [norhap] check failed packets
+				self.installFailed = True  # OpenSPA [norhap] check failed packets
+			case self.opkgComponent.EVENT_COMMAND_ERROR:
+				self.installFailed = True  # OpenSPA [norhap] check failed packets
+				self.opkgComponent.removeCallback(self.opkgCallback)
 				self["status"].setText(_("Package installation failed."))
 				self["actions"].setEnabled(True)
 			case self.opkgComponent.EVENT_INSTALL:
@@ -158,6 +166,10 @@ class WizardInstallSmallBox(Screen):
 			case self.opkgComponent.EVENT_CONFIGURING:
 				self["status"].setText(f"{_('Configuring')}: '{parameter}'.")
 			case self.opkgComponent.EVENT_DONE:
-				config.misc.installwizard.ipkgloaded.value = True
 				self.opkgComponent.removeCallback(self.opkgCallback)
-				self.close()
+				if self.installFailed or self.opkgComponent.lastReturnCode != 0:  # OpenSPA [norhap] check failed packets
+					self["status"].setText(_("Package installation failed."))
+					self["actions"].setEnabled(True)
+				else:
+					config.misc.installwizard.ipkgloaded.value = True
+					self.close()

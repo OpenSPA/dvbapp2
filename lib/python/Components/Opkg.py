@@ -218,10 +218,12 @@ class OpkgComponent:
 		self.opkgCommand = None
 		self.opkgCacheEmpty = False
 		self.piconStorageFailed = False
+		self.lastReturnCode = None  # OpenSPA [norhap] USE last return in code
 
 	def runCommand(self, command, args=None):
 		self.command = command
 		self.piconStorageFailed = False
+		self.lastReturnCode = None
 		if args is None:
 			args = {}
 		self.opkgCommands = self.CMD_TABLE.get(command)[:]  # Copy the command list so it can be manipulated.
@@ -352,6 +354,7 @@ class OpkgComponent:
 				self.dataCachePtr = linePtr
 
 	def consoleAppClosed(self, retVal):
+		self.lastReturnCode = retVal
 		self.console.dataAvail.remove(self.consoleDataAvail)
 		self.console.appClosed.remove(self.consoleAppClosed)
 		sync()

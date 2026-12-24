@@ -72,7 +72,7 @@ self.selectKey("OK")
 	<step id="flashexpander">
 		<condition>
 from Components.SystemInfo import BoxInfo
-self.condition = BoxInfo.getItem("SmallFlash") and not self.smallBoxPrepared
+self.condition = BoxInfo.getItem("SmallFlash") and not self.smallBoxPrepared and not self.isFlashExpanderActive()
 		</condition>
 		<buttons enable="OK,UP,DOWN" />
 		<text value="Welcome to Flash Expander" />
@@ -86,7 +86,7 @@ self.condition = BoxInfo.getItem("SmallFlash") and not self.smallBoxPrepared
 	<step id="initflashexpander" nextstep="initswap">
 		<condition>
 from Components.SystemInfo import BoxInfo
-self.condition = BoxInfo.getItem("SmallFlash") and not self.smallBoxPrepared
+self.condition = BoxInfo.getItem("SmallFlash") and not self.smallBoxPrepared and not self.isFlashExpanderActive()
 		</condition>
 		<config screen="FlashExpander" module="FlashExpander" type="standalone" />
 		<code pos="after" async="yes">
@@ -152,7 +152,7 @@ self.condition = self.hasPartitions()
 
 	<step id="network">
 		<condition>
-self.condition = not self.smallBoxPrepared and (self.smallFlashSize or self.isFlashExpanderActive())
+self.condition = not self.smallBoxPrepared and not config.misc.installwizard.ipkgloaded.value and (self.smallFlashSize or self.isFlashExpanderActive())
 		</condition>
 		<buttons enable="OK,UP,DOWN" />
 		<text value="To complete the setup the %s %s must connect to the Internet.  Connect the %s %s to the Internet now." />
@@ -166,7 +166,7 @@ self.condition = not self.smallBoxPrepared and (self.smallFlashSize or self.isFl
 	<step id="update">
 		<condition>
 from Components.SystemInfo import BoxInfo
-self.condition = BoxInfo.getItem("SmallFlash") and not self.smallBoxPrepared
+self.condition = BoxInfo.getItem("SmallFlash") and not self.smallBoxPrepared and not config.misc.installwizard.ipkgloaded.value
 		</condition>
 		<config screen="WizardInstallSmallBox" module="WizardInstall" type="standalone" />
 	</step>
@@ -177,8 +177,8 @@ from Components.SystemInfo import BoxInfo
 self.condition = BoxInfo.getItem("SmallFlash") and not self.smallBoxPrepared and not config.misc.installwizard.ipkgloaded.value
 		</condition>
 		<buttons enable="OK,UP,DOWN" />
-		<text value="The %s %s does not have an Internet connection." />
-		<displaytext value="No Internet connection" />
+		<text value="Package installation failed." />
+		<displaytext value="Package installation failed." />
 		<list>
 			<listentry caption="Check the Internet connection again" step="update" />
 			<listentry caption="Skip Internet connection check (disables automatic package installation)" step="timezone" />
