@@ -67,6 +67,8 @@ class eStaticServiceM2TSInformation: public iStaticServiceInformation
 	DECLARE_REF(eStaticServiceM2TSInformation);
 	eServiceReference m_ref;
 	eDVBMetaParser m_parser;
+	bool m_txt_read = false;
+	std::string m_txtdescription;
 public:
 	eStaticServiceM2TSInformation(const eServiceReference &ref);
 	RESULT getName(const eServiceReference &ref, std::string &name);
@@ -162,6 +164,13 @@ std::string eStaticServiceM2TSInformation::getInfoString(const eServiceReference
 	{
 	case iServiceInformation::sDescription:
 		return m_parser.m_description;
+	case iServiceInformation::sExtendedDescription:
+		if (!m_txt_read) // Looking for a missing file is slow in large directories on network shares.
+		{
+			m_txt_read = true;
+			m_txtdescription = m_parser.parseTxtFile(m_ref.path);
+		}
+		return m_txtdescription;
 	case iServiceInformation::sServiceref:
 		return m_parser.m_ref.toString();
 	case iServiceInformation::sTags:
