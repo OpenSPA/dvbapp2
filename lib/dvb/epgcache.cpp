@@ -3,11 +3,16 @@
 #undef EPG_DEBUG
 
 #include <lib/service/event.h>
+#include <cerrno>
+#include <cstdlib>
 #include <fcntl.h>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <regex>
-#include <sys/vfs.h> // for statfs
+#include <sys/stat.h>
+#include <sys/vfs.h>
+#include <unistd.h>
 #include <lib/base/encoding.h>
 #include <lib/base/estring.h>
 #include <lib/base/esimpleconfig.h>
@@ -18,6 +23,9 @@
 #include <lib/dvb/lowlevel/eit.h>
 #include <dvbsi++/content_identifier_descriptor.h>
 #include <dvbsi++/descriptor_tag.h>
+#include <algorithm>
+#include <array>
+#include <limits>
 #include <unordered_set>
 
 
@@ -410,8 +418,9 @@ void eventData::cacheCorrupt(const char* context)
 	if (!isCacheCorrupt)
 	{
 		isCacheCorrupt = true;
-		if (!eEPGCache::instance->m_filename.empty())
-			unlink(eEPGCache::instance->m_filename.c_str()); // Remove corrupt EPG data
+		const std::string filename = eEPGCache::instance->cacheFileName();
+		if (!filename.empty())
+			unlink(filename.c_str()); // Remove corrupt EPG data
 	}
 }
 
@@ -419,6 +428,10 @@ void eventData::cacheCorrupt(const char* context)
 eEPGCache* eEPGCache::instance;
 static pthread_mutex_t cache_lock =
 	PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
+// Only one load or save of the cache file at a time. Always take it before cache_lock.
+static pthread_mutex_t file_lock = PTHREAD_MUTEX_INITIALIZER;
+// Only held while copying or changing the path, never during I/O.
+static pthread_mutex_t filename_lock = PTHREAD_MUTEX_INITIALIZER;
 
 DEFINE_REF(eEPGCache)
 
@@ -451,13 +464,25 @@ eEPGCache::eEPGCache()
 	instance = this;
 }
 
+std::string eEPGCache::cacheFileName(bool useDefault)
+{
+	singleLock lock(filename_lock);
+	if (useDefault && m_filename.empty())
+		m_filename = "/hdd/epg.dat";
+	return m_filename;
+}
+
 void eEPGCache::setCacheFile(const char *path)
 {
-	bool inited = !m_filename.empty();
-	m_filename = path;
+	bool inited;
+	{
+		singleLock lock(filename_lock);
+		inited = !m_filename.empty();
+		m_filename = path;
+	}
 	if (!inited)
 	{
-		eDebug("[eEPGCache] EPG setCacheFile read/write data from/to '%s'.", m_filename.c_str());
+		eDebug("[eEPGCache] EPG setCacheFile read/write data from/to '%s'.", path);
 		if (eDVBLocalTimeHandler::getInstance()->ready())
 			timeUpdated();
 	}
@@ -465,7 +490,7 @@ void eEPGCache::setCacheFile(const char *path)
 
 void eEPGCache::timeUpdated()
 {
-	if (!m_filename.empty())
+	if (!cacheFileName().empty())
 	{
 		if (!m_running)
 		{
@@ -1003,11 +1028,12 @@ void eEPGCache::thread()
 	{
 		eDebug("[eEPGCache] Thread failed to modify scheduling priority!  (%m)");
 	}
-	if (load_epg) { load(); }
+	if (load_epg)
+		loadCache(cacheFileName(true));
 	/*emit*/ epgCacheStarted();
 	cleanLoop();
 	runLoop();
-	save();
+	saveCache(cacheFileName());
 }
 
 static const char* EPGDAT_IN_FLASH = "/epg.dat";
@@ -1019,21 +1045,24 @@ void eEPGCache::clear()
 
 const static unsigned int EPG_MAGIC = 0x98765432;
 
+// Only Python callers hold the GIL. The EPG thread calls loadCache() directly.
 void eEPGCache::load()
 {
+	const std::string filename = cacheFileName(true);
+	Py_BEGIN_ALLOW_THREADS;
+	loadCache(filename);
+	Py_END_ALLOW_THREADS;
+}
+
+void eEPGCache::loadCache(const std::string &filename)
+{
+	singleLock lockfile(file_lock);
 	if(m_debug)
 		eDebug("[eEPGCache] Starting EPG cache load.");
 
-	if (m_filename.empty())
-		m_filename = "/hdd/epg.dat";
-
-	std::vector<char> vEPGDAT(m_filename.begin(), m_filename.end());
-	vEPGDAT.push_back('\0');
-	const char* EPGDAT = &vEPGDAT[0];
-	std::string filenamex = m_filename + ".loading";
-	std::vector<char> vEPGDATX(filenamex.begin(), filenamex.end());
-	vEPGDATX.push_back('\0');
-	const char* EPGDATX = &vEPGDATX[0];
+	const char *EPGDAT = filename.c_str();
+	const std::string loading = filename + ".loading";
+	const char *EPGDATX = loading.c_str();
 
 	FILE *f = fopen(EPGDAT, "rb");
 	int renameResult;
@@ -1215,77 +1244,151 @@ void eEPGCache::load()
 		eDebug("[eEPGCache] Finishing loading EPG cache.");
 }
 
+// Called from Python with the GIL held. Release it so the GUI can run while the file is written.
 void eEPGCache::save()
 {
-	if(m_debug)
-		eDebug("[eEPGCache] Starting EPG cache save.");
+	// Copy the name first, setCacheFile() can change it once the GIL is released.
+	const std::string filename = cacheFileName();
+	Py_BEGIN_ALLOW_THREADS;
+	saveCache(filename);
+	Py_END_ALLOW_THREADS;
+}
 
-	if (m_saveepg)
+// Called with cache_lock held.
+bool eEPGCache::canSaveCache() const
+{
+	return m_saveepg && !eventData::isCacheCorrupt && eventData::CacheSize && !eventDB.empty();
+}
+
+// Create the temporary file beside the target so rename() stays on the same filesystem.
+static FILE *openCacheTemp(std::string &target, std::string &temporary)
+{
+	struct stat info = {};
+	if (lstat(target.c_str(), &info) == 0)
 	{
-		if (eventData::isCacheCorrupt)
-			return;
-		// only save epg.dat if it is not empty
-		if (eventData::CacheSize < 1)
-			return;
-
-		std::vector<char> vEPGDAT(m_filename.begin(), m_filename.end());
-		vEPGDAT.push_back('\0');
-		const char* EPGDAT = &vEPGDAT[0];
-
-		/* create empty file */
-		FILE *f = fopen(EPGDAT, "wb");
-		if (!f)
+		if (S_ISLNK(info.st_mode))
 		{
-			eDebug("[eEPGCache] Failed to open '%s'!  (%m)", EPGDAT);
-			EPGDAT = EPGDAT_IN_FLASH;
-			f = fopen(EPGDAT, "wb");
-			if (!f)
-			{
-				eDebug("[eEPGCache] Failed to open '%s'!  (%m)", EPGDAT);
+			char *resolved = realpath(target.c_str(), nullptr);
+			if (!resolved)
+				return nullptr;
+			target = resolved;
+			free(resolved);
+			if (stat(target.c_str(), &info) < 0)
+				return nullptr;
+		}
+		if (!S_ISREG(info.st_mode))
+		{
+			errno = EINVAL;
+			return nullptr;
+		}
+	}
+	else if (errno != ENOENT)
+		return nullptr;
+
+	// A fixed name is safe with file_lock and reuses a file left behind by a crash.
+	temporary = target + ".saving";
+	int fd = open(temporary.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0666);
+	if (fd < 0)
+		return nullptr;
+	if (info.st_mode && fchmod(fd, info.st_mode & 0777) < 0)
+		eDebug("[eEPGCache] Cannot preserve permissions for '%s'. (%m)", target.c_str());
+	FILE *f = fdopen(fd, "wb");
+	if (!f)
+	{
+		const int error = errno;
+		close(fd);
+		unlink(temporary.c_str());
+		errno = error;
+	}
+	return f;
+}
+
+// Must not use the Python API, the GIL is not held here.
+void eEPGCache::saveCache(const std::string &filename)
+{
+	singleLock lockfile(file_lock);
+	{
+		singleLock lock(cache_lock);
+		if (!canSaveCache())
+			return;
+	}
+
+	std::string target = filename.empty() ? EPGDAT_IN_FLASH : filename;
+	std::string temporary;
+	FILE *f = openCacheTemp(target, temporary);
+	if (!f && target != EPGDAT_IN_FLASH)
+	{
+		eDebug("[eEPGCache] Cannot create temporary file for '%s', trying flash. (%m)", target.c_str());
+		target = EPGDAT_IN_FLASH;
+		f = openCacheTemp(target, temporary);
+	}
+	if (!f)
+	{
+		eDebug("[eEPGCache] Cannot create temporary file for '%s'. (%m)", target.c_str());
+		return;
+	}
+
+	// writeCache releases cache_lock before flushing, syncing or replacing the file.
+	if (m_debug)
+		eDebug("[eEPGCache] Saving EPG cache to '%s'.", target.c_str());
+	bool ok = writeCache(f, target.c_str());
+	if (ok && (fflush(f) != 0 || fsync(fileno(f)) != 0))
+	{
+		eDebug("[eEPGCache] Failed to flush or sync '%s'. (%m)", temporary.c_str());
+		ok = false;
+	}
+	if (fclose(f) != 0)
+	{
+		eDebug("[eEPGCache] Failed to close '%s'. (%m)", temporary.c_str());
+		ok = false;
+	}
+	if (ok)
+	{
+		// cacheCorrupt() removes the file, don't bring it back.
+		singleLock lock(cache_lock);
+		if (!eventData::isCacheCorrupt)
+		{
+			if (rename(temporary.c_str(), target.c_str()) == 0)
 				return;
-			}
+			eDebug("[eEPGCache] Failed to replace '%s'. (%m)", target.c_str());
 		}
+	}
+	unlink(temporary.c_str());
+}
 
-		char* buf = realpath(EPGDAT, NULL);
-		if (!buf)
+bool eEPGCache::writeCache(FILE *f, const char *filename)
+{
+	struct statfs st = {};
+	if (fstatfs(fileno(f), &st) < 0)
+	{
+		eDebug("[eEPGCache] Cannot check free space for '%s'. (%m)", filename);
+		return false;
+	}
+	struct stat old = {};
+	const uint64_t reclaimable = stat(filename, &old) == 0 ? static_cast<uint64_t>(old.st_blocks) * 512 : 0;
+
+	// A clear or import may have run while opening the file or checking free space.
+	singleLock lock(cache_lock);
+	if (canSaveCache())
+	{
+		const uint64_t available = static_cast<uint64_t>(st.f_bfree) * st.f_bsize;
+		const uint64_t required = static_cast<uint64_t>(eventData::CacheSize) * 12 / 10;
+		if (available + reclaimable < required)
 		{
-			eDebug("[eEPGCache] Applying realpath to '%s' failed in save!  (%m)", EPGDAT);
-			fclose(f);
-			return;
+			eDebug("[eEPGCache] Not enough space for '%s': %ju bytes available, %ju needed.", filename, static_cast<uintmax_t>(available + reclaimable), static_cast<uintmax_t>(required));
+			return false;
 		}
-
-		if(m_debug)
-			eDebug("[eEPGCache] Store EPG to realpath '%s'.", buf);
-
-		struct statfs st = {};
-		off64_t tmp;
-		if (statfs(buf, &st) < 0) {
-			eDebug("[eEPGCache] Applying statfs '%s' failed in save!  (%m)", buf);
-			fclose(f);
-			free(buf);
-			return;
-		}
-
-		// check for enough free space on storage
-		tmp=st.f_bfree;
-		tmp*=st.f_bsize;
-		if ( tmp < (eventData::CacheSize*12)/10 ) // 20% overhead
+		// Not enough space for both files, so remove the old one first.
+		if (available < required && unlink(filename) < 0)
 		{
-			eDebug("[eEPGCache] Not enough free space at '%s' %jd bytes available but %u needed!", buf, (intmax_t)tmp, (eventData::CacheSize*12)/10);
-			fclose(f);
-			free(buf);
-			return;
+			eDebug("[eEPGCache] Failed to remove '%s'. (%m)", filename);
+			return false;
 		}
-
-		free(buf);
-
-		singleLock lockcache(cache_lock);
 
 		int cnt=0;
 		unsigned int magic = EPG_MAGIC;
 		fwrite(&magic, sizeof(int), 1, f);
-		const char *text = "UNFINISHED_V8";
-		fwrite( text, 13, 1, f );
+		fwrite("ENIGMA_EPG_V8", 13, 1, f);
 		int size = eventDB.size();
 		fwrite( &size, sizeof(int), 1, f );
 		for (eventCache::iterator service_it(eventDB.begin()); service_it != eventDB.end(); ++service_it)
@@ -1304,9 +1407,6 @@ void eEPGCache::save()
 				++cnt;
 			}
 		}
-
-		if(m_debug)
-			eDebug("[eEPGCache] %d events written to %s.", cnt, EPGDAT);
 
 		eventData::save(f);
 #ifdef ENABLE_PRIVATE_EPG
@@ -1335,13 +1435,16 @@ void eEPGCache::save()
 			}
 		}
 #endif
-		// write version string after binary data
-		// has been written to disk.
-		fsync(fileno(f));
-		fseek(f, sizeof(int), SEEK_SET);
-		fwrite("ENIGMA_EPG_V8", 13, 1, f);
-		fclose(f);
+		if (ferror(f))
+		{
+			eDebug("[eEPGCache] Failed to write EPG data for '%s'. (%m)", filename);
+			return false;
+		}
+		if (m_debug)
+			eDebug("[eEPGCache] Serialized %d events for '%s'.", cnt, filename);
+		return cnt > 0;
 	}
+	return false;
 }
 
 /** @copydoc eEPGCache::lookupEventTime
@@ -1590,6 +1693,7 @@ RESULT eEPGCache::startTimeQuery(const eServiceReference &service, time_t begin,
 	m_timeQueryBegin = begin;
 	m_timeQueryMinutes = minutes;
 	m_timeQueryCount = 0;
+	m_timeQueryEventIds.clear();
 
 	eventCache::iterator It = eventDB.find(*m_timeQueryRef);
 	if ( It != eventDB.end() && !It->second.byTime.empty() )
@@ -1621,41 +1725,54 @@ RESULT eEPGCache::startTimeQuery(const eServiceReference &service, time_t begin,
 	return -1;
 }
 
+/* Does the event before "next" still run at the given time? */
+static bool previousEventRunsAt(const timeMap &timemap, const timeMap::const_iterator &next, time_t when)
+{
+	if (next == timemap.end() || next == timemap.begin() || next->first == when)
+		return false;
+	const auto previous = std::prev(next);
+	return when < previous->first + previous->second->getDuration();
+}
+
+/* Returns the next event of the running time query, or timemap_end if there is none. Needs
+   cache_lock. Events were counted from the start of the query on every call, now the search
+   continues behind the start time of the event that was returned last. */
+timeMap::iterator eEPGCache::nextTimeQueryEvent(timeMap &timemap, const timeMap::iterator &timemap_end)
+{
+	auto timemap_it = m_timeQueryCount ? timemap.upper_bound(m_timeQueryLast) : timemap.lower_bound(m_timeQueryBegin);
+	// the first event is the one that is already running at m_timeQueryBegin
+	if (!m_timeQueryCount && previousEventRunsAt(timemap, timemap_it, m_timeQueryBegin))
+		--timemap_it;
+
+	// The lock is released between two calls. An update in the meantime can move an event
+	// that was already returned behind m_timeQueryLast, skip it then.
+	const time_t query_end = m_timeQueryMinutes == -1 ? std::numeric_limits<time_t>::max() : m_timeQueryBegin + m_timeQueryMinutes * 60;
+	for (; timemap_it != timemap.end() && timemap_it->first < query_end; ++timemap_it)
+	{
+		const uint16_t id = timemap_it->second->getEventID();
+		if (const auto pos = std::ranges::lower_bound(m_timeQueryEventIds, id); pos == m_timeQueryEventIds.end() || *pos != id)
+		{
+			m_timeQueryEventIds.insert(pos, id);
+			m_timeQueryLast = timemap_it->first;
+			return timemap_it;
+		}
+	}
+	return timemap_end;
+}
+
 RESULT eEPGCache::getNextTimeEntry(Event *&result)
 {
 	singleLock s(cache_lock);
 	eventCache::iterator It = eventDB.find(*m_timeQueryRef);
 	if ( It != eventDB.end() && !It->second.byTime.empty() )
 	{
-		timeMap::iterator timemap_it = It->second.byTime.lower_bound(m_timeQueryBegin);
-		if ( timemap_it != It->second.byTime.end() )
-		{
-			if ( timemap_it->first != m_timeQueryBegin && timemap_it != It->second.byTime.begin() )
-			{
-				timeMap::iterator x = timemap_it;
-				--x;
-				if ( x != It->second.byTime.end() )
-				{
-					time_t start_time = x->first;
-					if ( m_timeQueryBegin > start_time && m_timeQueryBegin < (start_time+x->second->getDuration()))
-						timemap_it = x;
-				}
-			}
-		}
-
 		timeMap::iterator timemap_end;
 		if (m_timeQueryMinutes != -1)
 			timemap_end = It->second.byTime.lower_bound(m_timeQueryBegin + m_timeQueryMinutes * 60);
 		else
 			timemap_end = It->second.byTime.end();
 
-		for (int i = 0; i < m_timeQueryCount; i++)
-		{
-			if ( timemap_it == timemap_end )
-				return -1;
-			else
-				timemap_it++;
-		}
+		auto timemap_it = nextTimeQueryEvent(It->second.byTime, timemap_end);
 		if ( timemap_it != timemap_end )
 		{
 			result = new Event((uint8_t*)timemap_it->second->get());
@@ -1672,35 +1789,13 @@ RESULT eEPGCache::getNextTimeEntry(ePtr<eServiceEvent> &result)
 	eventCache::iterator It = eventDB.find(*m_timeQueryRef);
 	if ( It != eventDB.end() && !It->second.byTime.empty() )
 	{
-		timeMap::iterator timemap_it = It->second.byTime.lower_bound(m_timeQueryBegin);
-		if ( timemap_it != It->second.byTime.end() )
-		{
-			if ( timemap_it->first != m_timeQueryBegin && timemap_it != It->second.byTime.begin() )
-			{
-				timeMap::iterator x = timemap_it;
-				--x;
-				if ( x != It->second.byTime.end() )
-				{
-					time_t start_time = x->first;
-					if ( m_timeQueryBegin > start_time && m_timeQueryBegin < (start_time+x->second->getDuration()))
-						timemap_it = x;
-				}
-			}
-		}
-
 		timeMap::iterator timemap_end;
 		if (m_timeQueryMinutes != -1)
 			timemap_end = It->second.byTime.lower_bound(m_timeQueryBegin + m_timeQueryMinutes * 60);
 		else
 			timemap_end = It->second.byTime.end();
 
-		for (int i = 0; i < m_timeQueryCount; i++)
-		{
-			if ( timemap_it == timemap_end )
-				return -1;
-			else
-				timemap_it++;
-		}
+		auto timemap_it = nextTimeQueryEvent(It->second.byTime, timemap_end);
 		if ( timemap_it != timemap_end )
 		{
 			Event ev((uint8_t*)timemap_it->second->get());
@@ -2710,6 +2805,93 @@ const char* eEPGCache::casetypestr(int value)
 	}
 }
 
+/* one search match, collected before maxmatches is applied */
+struct epgSearchHit
+{
+	time_t start;
+	uniqueEPGKey service;
+	eventData *event;
+	epgSearchHit(time_t start, const uniqueEPGKey &service, eventData *event)
+		:start(start), service(service), event(event)
+	{
+	}
+	bool operator<(const epgSearchHit &other) const
+	{
+		// by service for the same start time, so the order doesn't depend on
+		// the layout of the hash table
+		if (start != other.start)
+			return start < other.start;
+		return service < other.service;
+	}
+};
+
+/*
+ * Search text for the EPG search, prepared once per search and then applied to
+ * every cached descriptor.
+ */
+class epgSearchPattern
+{
+	const char *m_text;
+	int m_length;
+	int m_casetype;
+	std::array<uint8_t, 256> m_fold{};
+	std::optional<std::regex> m_regex;
+	bool m_regex_failed = false;
+
+	// an expression that is invalid or too complex matches nothing
+	bool matchRegex(const char *data, int length)
+	{
+		if (m_regex_failed)
+			return false;
+		try
+		{
+			if (!m_regex)
+				m_regex.emplace(m_text);
+			return std::regex_search(data, data + length, *m_regex);
+		}
+		catch (const std::regex_error &e)
+		{
+			eDebug("[eEPGCache] search: regular expression '%s' failed: %s", m_text, e.what());
+			m_regex_failed = true;
+			return false;
+		}
+	}
+public:
+	epgSearchPattern(const char *text, int length, int casetype)
+		:m_text(text), m_length(length), m_casetype(casetype)
+	{
+		for (size_t i = 0; i < m_fold.size(); ++i)
+			m_fold[i] = static_cast<uint8_t>(::tolower(static_cast<int>(i))); // same mapping as strncasecmp
+	}
+
+	bool match(const char *data, int length)
+	{
+		if (m_casetype != eEPGCache::REGEX_CHECK && length < m_length)
+			return false;
+		switch (m_casetype)
+		{
+			case eEPGCache::CASE_CHECK:
+				return memmem(data, length, m_text, m_length) != nullptr;
+			case eEPGCache::NO_CASE_CHECK:
+			{
+				if (!m_length)
+					return true;
+				const uint8_t first = m_fold[static_cast<uint8_t>(m_text[0])];
+				for (const char *end = data + length - m_length; data <= end; ++data)
+				{
+					// only look closer where the first character fits
+					if (m_fold[static_cast<uint8_t>(*data)] == first && !strncasecmp(data, m_text, m_length))
+						return true;
+				}
+				return false;
+			}
+			case eEPGCache::REGEX_CHECK:
+				return matchRegex(data, length);
+			default:
+				return false;
+		}
+	}
+};
 
 PyObject *eEPGCache::search(ePyObject arg)
 {
@@ -2717,7 +2899,6 @@ PyObject *eEPGCache::search(ePyObject arg)
 	std::deque<uint32_t> descr;
 	int eventid = -1;
 	const char *argstring=0;
-	char *refstr=0;
 	ssize_t argcount=0;
 	int querytype=-1;
 	bool needServiceEvent=false;
@@ -2851,6 +3032,7 @@ PyObject *eEPGCache::search(ePyObject arg)
 					Py_BEGIN_ALLOW_THREADS; /* No Python code in this section, so other threads can run */
 					{
 						singleLock s(cache_lock);
+						epgSearchPattern pattern(str, textlen, casetype);
 						std::string title;
 						for (DescriptorMap::iterator it(eventData::descriptors.begin());
 							it != eventData::descriptors.end(); ++it)
@@ -2913,41 +3095,8 @@ PyObject *eEPGCache::search(ePyObject arg)
 									title_len = textlen;
 								}
 
-								if (casetype == NO_CASE_CHECK)
-								{
-									while (title_len >= textlen)
-									{
-										if (!strncasecmp(titleptr, str, textlen))
-										{
-											descr.push_back(it->first);
-											break;
-										}
-										title_len--;
-										titleptr++;
-									}
-								}
-								else if (casetype == CASE_CHECK)
-								{
-									while (title_len >= textlen)
-									{
-										if (!memcmp(titleptr, str, textlen))
-										{
-											descr.push_back(it->first);
-											break;
-										}
-										title_len--;
-										titleptr++;
-									}
-								}
-								else if (casetype == REGEX_CHECK)
-								{
-									std::regex pattern(str);
-									std::string input(titleptr,title_len);
-									if (regex_search(input.begin(),input.end(),pattern))
-									{
-										descr.push_back(it->first);
-									}
-								}
+								if (pattern.match(titleptr, title_len))
+									descr.push_back(it->first);
 							}
 						}
 					}
@@ -2968,18 +3117,18 @@ PyObject *eEPGCache::search(ePyObject arg)
 					int casetype = PyLong_AsLong(PyTuple_GET_ITEM(arg, 4));
 					ssize_t textlen;
 					const char *str = PyUnicode_AsUTF8AndSize(obj, &textlen);
-					int lloop=0;
 					const char *ctype = casetypestr(casetype);
 					eDebug("[eEPGCache] Lookup events with '%s' in description (%s).", str, ctype);
 					Py_BEGIN_ALLOW_THREADS; /* No Python code in this section, so other threads can run */
 					{
 						singleLock s(cache_lock);
+						epgSearchPattern pattern(str, textlen, casetype);
 						std::string content;
 						for (DescriptorMap::iterator it(eventData::descriptors.begin());
 							it != eventData::descriptors.end(); ++it)
 						{
 							uint8_t *data = it->second.data;
-							
+
 							eit_extended_descriptor_struct *extended_event_descriptor = (eit_extended_descriptor_struct *) ((u_char *) data);
 							if ( (u_char)extended_event_descriptor->descriptor_tag == (u_char)EXTENDED_EVENT_DESCRIPTOR ) // extended event descriptor
 							{
@@ -2992,81 +3141,11 @@ PyObject *eEPGCache::search(ePyObject arg)
 									contentptr = content.data();
 									content_len = content.length();
 								}
-								#ifdef DEBUG
-								int dbglen=content_len;
-								#endif
 								if (content_len < textlen)
 									/*Doesn't fit, so cannot match anything */
 									continue;
-								if (casetype == NO_CASE_CHECK)
-								{
-									while (content_len >= textlen)
-									{
-										if (!strncasecmp(contentptr, str, textlen))
-										{
-											descr.push_back(it->first);
-											#ifdef DEBUG
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wformat-security"
-											eDebug("[eEPGCache] IC Debug: Content length %X, Content %s.",content_len,contentptr);
-											char buff[1000]={0};
-											eDebug("[eEPGCache] EIT data:\n");
-			 								std::string tmp="";
-			 								int z=0;
-											for (lloop=0x0;lloop<(dbglen+EIT_EXTENDED_EVENT_DESCRIPTOR_SIZE+2);lloop++)
-											{
-												if ((lloop>0) && (lloop%16==0)) { eDebug(buff); z=0; }
-												snprintf(&buff[z*3], sizeof(buff), "%02X ", data[lloop]); //NOSONAR
-												z++;
-											}
-											if (z>1) { eDebug(buff);}
-#pragma GCC diagnostic pop
-											#endif
-											break;
-										}
-										content_len--;
-										contentptr++;
-									}
-								}
-								else if (casetype == CASE_CHECK)
-								{
-									while (content_len >= textlen)
-									{
-										if (!memcmp(contentptr, str, textlen))
-										{
-											descr.push_back(it->first);
-											#ifdef DEBUG
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wformat-security"
-											eDebug("[eEPGCache] CC Debug: Content length %X, Content %s.",content_len,contentptr);
-											char buff[1000]={0};
-											eDebug("[eEPGCache] EIT data:\n");
-			 								std::string tmp="";
-			 								int z=0;
-											for (lloop=0x0;lloop<(dbglen+EIT_EXTENDED_EVENT_DESCRIPTOR_SIZE+2);lloop++)
-											{
-												if ((lloop>0) && (lloop%16==0)) { eDebug(buff); z=0; }
-												snprintf(&buff[z*3], sizeof(buff), "%02X ", data[lloop]); //NOSONAR
-												z++;
-											}
-											if (z>1) { eDebug(buff);}
-#pragma GCC diagnostic pop
-											#endif
-											break;
-										}
-										content_len--;
-										contentptr++;
-									}
-								}
-								else if (casetype == REGEX_CHECK)
-								{
-									std::regex pattern(str);
-									std::string input(contentptr,content_len);
-									if (regex_search(input.begin(),input.end(),pattern))
-									{
-										descr.push_back(it->first);
-									}
-								}
+								if (pattern.match(contentptr, content_len))
+									descr.push_back(it->first);
 							}
 						}
 					}
@@ -3102,26 +3181,27 @@ PyObject *eEPGCache::search(ePyObject arg)
 		return NULL;
 	}
 
-	if (!descr.empty())
+	if (!descr.empty() && maxmatches > 0)
 	{
-		int maxcount=maxmatches;
-		eServiceReferenceDVB ref(refstr?(const eServiceReferenceDVB&)handleGroup(eServiceReference(refstr)):eServiceReferenceDVB(""));
-		// ref is only valid in SIMILAR_BROADCASTING_SEARCH
-		// in this case we start searching with the base service
-		bool first = ref.valid() ? true : false;
 		singleLock s(cache_lock);
-		eventCache::iterator cit(ref.valid() ? eventDB.find(ref) : eventDB.begin());
-		while(cit != eventDB.end() && maxcount)
+		// Collect every match before maxmatches is applied. Cutting off during the
+		// traversal cuts along eventDB's hash order, which lets whichever services
+		// hash first eat the whole budget and hides the matches of every other
+		// source.
+		std::vector<epgSearchHit> hits;
+		// without the early abort the descriptor list is walked for every cached
+		// event, so look the crcs up by hash instead of scanning them
+		std::unordered_set<uint32_t> descrset(descr.begin(), descr.end());
+		// Nearly all descriptors of all events are no match. The lower half of the crc
+		// is enough to sort out most of them without touching the hash table.
+		std::vector<bool> candidates(0x10000);
+		for (const uint32_t crc : descrset)
+			candidates[crc & 0xffff] = true;
+		for (eventCache::iterator cit(eventDB.begin()); cit != eventDB.end(); ++cit)
 		{
-			if ( ref.valid() && !first && cit->first == ref )
-			{
-				// do not scan base service twice ( only in SIMILAR BROADCASTING SEARCH )
-				++cit;
-				continue;
-			}
 			timeMap &evmap = cit->second.byTime;
 			// check all events
-			for (timeMap::iterator evit(evmap.begin()); evit != evmap.end() && maxcount; ++evit)
+			for (timeMap::iterator evit(evmap.begin()); evit != evmap.end(); ++evit)
 			{
 				if (querytype == SIMILAR_BROADCASTINGS_SEARCH)
 				{
@@ -3133,113 +3213,104 @@ PyObject *eEPGCache::search(ePyObject arg)
 				unsigned int cnt = 0;
 				for (uint8_t i = 0; i < evit->second->n_crc; ++i)
 				{
-					uint32_t crc32 = evit->second->crc_list[i];
-					for (std::deque<uint32_t>::const_iterator it = descr.begin();
-						it != descr.end(); ++it)
+					const uint32_t crc = evit->second->crc_list[i];
+					if (candidates[crc & 0xffff] && descrset.contains(crc))  // found...
 					{
-						if (*it == crc32)  // found...
-						{
-							++cnt;
-							if (querytype)
-							{
-								/* we need only one match, when we're not looking for similar broadcasting events */
-								i = evit->second->n_crc;
-								break;
-							}
-						}
+						++cnt;
+						if (querytype)
+							/* we need only one match, when we're not looking for similar broadcasting events */
+							break;
 					}
 				}
-				if ( (querytype == SIMILAR_BROADCASTINGS_SEARCH && cnt == descr.size()) ||
+				if ( (querytype == SIMILAR_BROADCASTINGS_SEARCH && cnt == descrset.size()) ||
 					 ((querytype > SIMILAR_BROADCASTINGS_SEARCH) && cnt != 0) )
+					hits.emplace_back(evit->first, cit->first, evit->second);
+			}
+		}
+		// Apply the limit after ordering matches from all services.
+		std::stable_sort(hits.begin(), hits.end());
+
+		int maxcount = maxmatches;
+		for (std::vector<epgSearchHit>::const_iterator hit(hits.begin()); hit != hits.end() && maxcount > 0; ++hit)
+		{
+			const uniqueEPGKey &service = hit->service;
+			std::vector<eServiceReference> refs;
+			eDVBDB::getInstance()->searchAllReferences(refs, service.tsid, service.onid, service.sid);
+			eDVBDB::getInstance()->searchAllIPTVReferences(refs, service.tsid, service.onid, service.sid); /* OPENSPA [morser] Search for IPTV Channels */
+			for (unsigned int i = 0; i < refs.size() && maxcount > 0; i++)
+			{
+				eServiceReference ref = refs[i];
+				if (ref.valid())
 				{
-					const uniqueEPGKey &service = cit->first;
-					std::vector<eServiceReference> refs;
-					eDVBDB::getInstance()->searchAllReferences(refs, service.tsid, service.onid, service.sid);
-					eDVBDB::getInstance()->searchAllIPTVReferences(refs, service.tsid, service.onid, service.sid); /* OPENSPA [morser] Search for IPTV Channels */
-					for (unsigned int i = 0; i < refs.size(); i++)
+					ePyObject service_name;
+					ePyObject service_reference;
+				// create servive event
+					eServiceEvent ptr;
+					const eventData *ev_data=0;
+					if (needServiceEvent)
 					{
-						eServiceReference ref = refs[i];
-						if (ref.valid())
+						if (lookupEventId(ref, hit->event->getEventID(), ev_data))
+							eDebug("[eEPGCache] Event %04X not found!", hit->event->getEventID());
+						else
 						{
-							ePyObject service_name;
-							ePyObject service_reference;
-						// create servive event
-							eServiceEvent ptr;
-							const eventData *ev_data=0;
-							if (needServiceEvent)
-							{
-								if (lookupEventId(ref, evit->second->getEventID(), ev_data))
-									eDebug("[eEPGCache] Event %04X not found!", evit->second->getEventID());
-								else
-								{
-									const eServiceReferenceDVB &dref = (const eServiceReferenceDVB&)ref;
-									Event ev((uint8_t*)ev_data->get());
-									ptr.parseFrom(&ev, (dref.getTransportStreamID().get()<<16)|dref.getOriginalNetworkID().get(), dref.getServiceID().get());
-								}
-							}
-						// create service name
-							if (must_get_service_name && !service_name)
-							{
-								ePtr<iStaticServiceInformation> sptr;
-								eServiceCenterPtr service_center;
-								eServiceCenter::getPrivInstance(service_center);
-								if (service_center)
-								{
-									service_center->info(ref, sptr);
-									if (sptr)
-									{
-										std::string name;
-										sptr->getName(ref, name);
-
-										if (must_get_service_name == 1)
-										{
-											size_t pos;
-											// filter short name brakets
-											while((pos = name.find("\xc2\x86")) != std::string::npos)
-												name.erase(pos,2);
-											while((pos = name.find("\xc2\x87")) != std::string::npos)
-												name.erase(pos,2);
-										}
-										else
-											name = buildShortName(name);
-
-										if (name.length())
-											service_name = PyUnicode_FromString(name.c_str());
-									}
-								}
-								if (!service_name)
-									service_name = PyUnicode_FromString("<n/a>");
-							}
-						// create servicereference string
-							if (must_get_service_reference && !service_reference)
-								service_reference = PyUnicode_FromString(ref.toString().c_str());
-						// create list
-							if (!ret)
-								ret = PyList_New(0);
-						// create tuple
-							ePyObject tuple = PyTuple_New(argcount);
-						// fill tuple
-							ePyObject tmp = ePyObject();
-							fillTuple(tuple, argstring, argcount, service_reference, ev_data ? &ptr : 0, service_name, tmp, evit->second);
-							PyList_Append(ret, tuple);
-							Py_DECREF(tuple);
-							if (service_name)
-								Py_DECREF(service_name);
-							if (service_reference)
-								Py_DECREF(service_reference);
-							--maxcount;
+							const eServiceReferenceDVB &dref = (const eServiceReferenceDVB&)ref;
+							Event ev((uint8_t*)ev_data->get());
+							ptr.parseFrom(&ev, (dref.getTransportStreamID().get()<<16)|dref.getOriginalNetworkID().get(), dref.getServiceID().get());
 						}
 					}
+				// create service name
+					if (must_get_service_name && !service_name)
+					{
+						ePtr<iStaticServiceInformation> sptr;
+						eServiceCenterPtr service_center;
+						eServiceCenter::getPrivInstance(service_center);
+						if (service_center)
+						{
+							service_center->info(ref, sptr);
+							if (sptr)
+							{
+								std::string name;
+								sptr->getName(ref, name);
+
+								if (must_get_service_name == 1)
+								{
+									size_t pos;
+									// filter short name brakets
+									while((pos = name.find("\xc2\x86")) != std::string::npos)
+										name.erase(pos,2);
+									while((pos = name.find("\xc2\x87")) != std::string::npos)
+										name.erase(pos,2);
+								}
+								else
+									name = buildShortName(name);
+
+								if (name.length())
+									service_name = PyUnicode_FromString(name.c_str());
+							}
+						}
+						if (!service_name)
+							service_name = PyUnicode_FromString("<n/a>");
+					}
+				// create servicereference string
+					if (must_get_service_reference && !service_reference)
+						service_reference = PyUnicode_FromString(ref.toString().c_str());
+				// create list
+					if (!ret)
+						ret = PyList_New(0);
+				// create tuple
+					ePyObject tuple = PyTuple_New(argcount);
+				// fill tuple
+					ePyObject tmp = ePyObject();
+					fillTuple(tuple, argstring, argcount, service_reference, ev_data ? &ptr : nullptr, service_name, tmp, hit->event);
+					PyList_Append(ret, tuple);
+					Py_DECREF(tuple);
+					if (service_name)
+						Py_DECREF(service_name);
+					if (service_reference)
+						Py_DECREF(service_reference);
+					--maxcount;
 				}
 			}
-			if (first)
-			{
-				// now start at first service in epgcache database ( only in SIMILAR BROADCASTING SEARCH )
-				first=false;
-				cit=eventDB.begin();
-			}
-			else
-				++cit;
 		}
 	}
 	if (!ret)
