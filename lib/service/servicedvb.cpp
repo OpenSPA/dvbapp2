@@ -814,6 +814,7 @@ int eStaticServiceDVBPVRInformation::getInfo(const eServiceReference &ref, int w
 	switch (w)
 	{
 	case iServiceInformation::sDescription:
+	case iServiceInformation::sExtendedDescription:
 		return iServiceInformation::resIsString;
 	case iServiceInformation::sServiceref:
 		return iServiceInformation::resIsString;

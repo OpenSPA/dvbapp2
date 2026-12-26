@@ -430,6 +430,7 @@ public:
 		sVideoInfo,
 		sIsRecoveringStream,
 		sIsSoftCSA,			/* 1 if current service uses software descrambling */
+		sExtendedDescription,
 
 		sUser = 0x100,
 		sDABServiceList = sUser + 1, /* tab-separated SID, bitrate, DAB+ flag and label */
