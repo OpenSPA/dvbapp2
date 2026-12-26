@@ -118,7 +118,7 @@ class FactoryReset(Setup, ProtectedScreen):
 				self.timers.append(file)
 			elif file.startswith("bouquets."):
 				self.bouquets.append(file)
-			elif file.startswith("userbouquet."):
+			elif file.startswith(("userbouquet.", "subbouquet.")):
 				self.bouquets.append(file)
 			elif file.endswith(".cache"):
 				self.mounts.append(file)
