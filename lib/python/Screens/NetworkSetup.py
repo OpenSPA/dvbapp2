@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from ipaddress import ip_address
 from os import rename
-from os.path import exists
+from os.path import exists, join
 from re import IGNORECASE, compile
 from time import sleep
 
@@ -294,14 +294,17 @@ class NetworkOverview(Screen):
 
 	def checkInternet(self):
 		def checkInternetCallback():
-			self.internetChecked = True
-			if "adapterList" in self:  # This callback comes from a another thread and this screen may close before it uses the callback.
+			if "adapterList" in self:
+				self.internetChecked = True
 				self.refreshAdapters()
 
 		if not self.internetChecked:
 			networkManager.checkConnectionInternet(callback=checkInternetCallback)
 
 	def refreshAdapters(self):
+		# Network actions may finish after Screen.doClose() has removed the widgets.
+		if "adapterList" not in self:
+			return
 		oldGateways = {x[self.indexAdapter].name: x[self.indexAdapter].netInfo.gateway for x in self["adapterList"].getList() if x[self.indexAdapter] is not None}
 		newGateways = {name: adapter.netInfo.gateway for name, adapter in networkManager.getAdapters().items()}
 		if oldGateways != newGateways:
@@ -329,6 +332,8 @@ class NetworkOverview(Screen):
 				self.buildSaved(preserveSelection=True)
 
 	def buildAdapters(self):
+		if "adapterList" not in self:
+			return
 		self["adapterList"].setList(self.buildAdapterRows())
 		if self["adapterList"].count() > 1:
 			self["adapterList"].index = 1
@@ -721,8 +726,9 @@ class NetworkOverview(Screen):
 
 	def toggleAdapter(self, adapter: Adapter):
 		def toggleAdapterCallback():
-			self.refreshAdapters()
-			self.session.showInfo(_("Network adapter enabled.") if adapter.adapterEnabled else _("Network adapter disabled."))
+			if "adapterList" in self:
+				self.refreshAdapters()
+				self.session.showInfo(_("Network adapter enabled.") if adapter.adapterEnabled else _("Network adapter disabled."))
 
 		adapter.adapterEnabled = not adapter.adapterEnabled
 		change = CHANGE_ADAPTER_ENABLED if adapter.adapterEnabled else CHANGE_ADAPTER_DISABLED
@@ -735,8 +741,9 @@ class NetworkOverview(Screen):
 
 	def toggleSaved(self, adapter: Adapter, connection: Connection):
 		def toggleSavedCallback(*_args):
-			self.refreshAdapters()
-			self.session.showInfo(_("Saved Wi-Fi network connection enabled.") if connection.enabled else _("Saved Wi-Fi network connection disabled."))
+			if "adapterList" in self:
+				self.refreshAdapters()
+				self.session.showInfo(_("Saved Wi-Fi network connection enabled.") if connection.enabled else _("Saved Wi-Fi network connection disabled."))
 
 		if connection.enabled:
 			wasLive = self.isConnectionLive(adapter, connection)
@@ -1151,6 +1158,7 @@ class NetworkWiFiScan(Screen):
 		self.scanning = False
 		self.accessPoints: dict[str, ScanResult] = {}
 		self.onLayoutFinish.append(self.layoutFinished)
+		self.onClose.append(self.stopScan)
 
 	def layoutFinished(self):
 		self["list"].enableAutoNavigation(False)
@@ -1165,25 +1173,26 @@ class NetworkWiFiScan(Screen):
 			else:
 				self.close(accessPoint)
 
-	def keyClose(self):
-		if self.console:
+	def stopScan(self):
+		if self.scanning:
+			self.scanning = False
 			self.console.killAll()
+
+	def keyClose(self):
 		self.close(None)
 
 	def closeRecursive(self):
-		if self.console:
-			self.console.killAll()
 		self.close(True)
 
 	def keyStartScan(self):
 		def ifUpCallback(results=None, retVal=0, extraArgs=None):
-			def iwScanCallback(results=None, retVal=0, extraArgs=None):
-				self.console.ePopen((iwBin, iwBin, "dev", self.adapter, "scan"), callback=lambda results, rv, ea=None: scanFinishedCallback(results, self.parseIwScan))
+			def scanCallback(results=None, retVal=0, extraArgs=None):
+				if getattr(self, "scanning", False):
+					self.console.ePopen(command, callback=scanFinishedCallback)
 
-			def iwlistScanCallback(results=None, retVal=0, extraArgs=None):
-				self.console.ePopen((iwListBin, iwListBin, self.adapter, "scanning"), callback=lambda results, rv, ea=None: scanFinishedCallback(results, self.parseIwlist))
-
-			def scanFinishedCallback(results, parser):
+			def scanFinishedCallback(results, retVal, extraArgs=None):
+				if not getattr(self, "scanning", False):
+					return
 				self.scanning = False
 				if isinstance(results, bytes):
 					results = results.decode("UTF-8", errors="replace")
@@ -1214,8 +1223,16 @@ class NetworkWiFiScan(Screen):
 					self["list"].setList([])
 					self["description"].setText(_("No networks found."))
 
+			# Screen.doClose() clears the attributes before delayed console callbacks run.
+			if not getattr(self, "scanning", False):
+				return
 			# iw needs nl80211, drivers without cfg80211 only answer wireless extensions.
-			scanCallback = iwScanCallback if exists(f"/sys/class/net/{self.adapter}/phy80211") else iwlistScanCallback
+			if exists(join("/sys/class/net", self.adapter, "phy80211")):
+				command = (iwBin, iwBin, "dev", self.adapter, "scan")
+				parser = self.parseIwScan
+			else:
+				command = (iwListBin, iwListBin, self.adapter, "scanning")
+				parser = self.parseIwlist
 			if not networkManager.wpaSupplicantRunning(self.adapter) and self.adapterObj.isBroadcomWl:
 				self.console.ePopen((wlBin, wlBin, "up"), callback=scanCallback)
 			else:
@@ -1458,18 +1475,31 @@ class NetworkWiFiActivator(Screen):
 			"red": (self.keyClose, _("Close the screen")),
 		}, prio=0, description=_("Wi-Fi Activation Actions"))
 		self.pollTimer = eTimer()
+		self.pollTimer.callback.append(self.checkIp)
 		self.closeTimer = eTimer()
 		self.pollInterval = 1500
 		self.pollMaxAttempts = 20
 		self.ssid = connection.wifi.displaySsid if connection.wifi else adapter.name
 		self.pollCount = 0
+		self.activationActive = True
 		self.onLayoutFinish.append(self.start)
+		self.onClose.append(self.cleanup)
 
 	def keyClose(self):
+		self.cleanup()
 		self.close("")
+
+	def cleanup(self):
+		self.activationActive = False
+		for timer in (self.pollTimer, self.closeTimer):
+			timer.stop()
+			timer.callback.clear()
 
 	def start(self):
 		def startCallback(retval: int):
+			# Screen.doClose() also clears the flag when the dialog is destroyed.
+			if not getattr(self, "activationActive", False):
+				return
 			if retval:
 				self.setStatus(self.diagnoseFailure())
 				self["key_red"].setText(_("Close"))
@@ -1486,14 +1516,16 @@ class NetworkWiFiActivator(Screen):
 	def beginPolling(self):
 		self.pollCount = 0
 		self.setStatus(_("Waiting for IP address..."))
-		self.pollTimer.callback.append(self.checkIp)
 		self.pollTimer.start(self.pollInterval, True)
 
 	def checkIp(self):
 		def delayedCloseCallback():
-			self.closeTimer.stop()
-			self.close(ip)
+			if getattr(self, "activationActive", False):
+				self.cleanup()
+				self.close(ip)
 
+		if not getattr(self, "activationActive", False):
+			return
 		self.pollTimer.stop()
 		self.pollCount += 1
 		networkManager.applyNetinfo()

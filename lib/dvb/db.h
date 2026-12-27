@@ -161,6 +161,7 @@ class eDVBDB: public iDVBChannelList
 #endif
 private:
 	void loadServiceListV5(FILE * f);
+	RESULT writeServicelist(const std::string &filename);
 	std::map<eServiceReferenceDVB, LCNData> m_lcnmap;
 	bool m_debug;
 public:
@@ -201,13 +202,12 @@ public:
 	RESULT addService(const eServiceReferenceDVB &referenc, eDVBService *service);
 	RESULT addOrUpdateService(const eServiceReferenceDVB &referenc, eDVBService *service);
 	RESULT getService(const eServiceReferenceDVB &reference, ePtr<eDVBService> &service);
-	RESULT flush();
 
 	RESULT startQuery(ePtr<iDVBChannelListQuery> &query, eDVBChannelQuery *q, const eServiceReference &source);
 
 	RESULT getBouquet(const eServiceReference &ref, eBouquet* &bouquet);
 //////
-	void loadBouquet(const char *path);
+	bool loadBouquet(const char *path);
 	void searchAllReferences(std::vector<eServiceReference> &result, int tsid, int onid, int sid);
 	void searchAllIPTVReferences(std::vector<eServiceReference> &result, int tsid, int onid, int sid);  /* OPENSPA [morser] Search for IPTV Channels */
 	eDVBDB();
@@ -228,6 +228,7 @@ public:
 	void loadServicelist(const char *filename);
 	static eDVBDB *getInstance() { return instance; }
 	void reloadServicelist();
+	RESULT flush();
 	void saveServicelist();
 	void saveIptvServicelist();
 	void saveServicelist(const char *file);
@@ -250,6 +251,9 @@ protected:
 public:
 	eDVBDBQueryBase(eDVBDB *db, const eServiceReference &source, eDVBChannelQuery *query);
 	virtual int compareLessEqual(const eServiceReferenceDVB &a, const eServiceReferenceDVB &b);
+	/* Same result as list.sort() with compareLessEqual(), but looks up each service only once
+	   instead of twice per comparison. Returns false if the list isn't to be sorted by name. */
+	virtual bool sortByName(std::list<eServiceReference> &list);
 };
 
 class eDVBDBQuery: public eDVBDBQueryBase
@@ -262,7 +266,8 @@ public:
 
 class eDVBDBBouquetQuery: public eDVBDBQueryBase
 {
-	std::list<eServiceReference>::iterator m_cursor;
+	std::vector<eServiceReference> m_services;
+	size_t m_cursor = 0;
 public:
 	eDVBDBBouquetQuery(eDVBDB *db, const eServiceReference &source, eDVBChannelQuery *query);
 	RESULT getNextResult(eServiceReferenceDVB &ref);
@@ -277,6 +282,7 @@ public:
 	eDVBDBListQuery(eDVBDB *db, const eServiceReference &source, eDVBChannelQuery *query);
 	RESULT getNextResult(eServiceReferenceDVB &ref);
 	int compareLessEqual(const eServiceReferenceDVB &a, const eServiceReferenceDVB &b);
+	bool sortByName(std::list<eServiceReference> &) override { return false; }
 };
 
 class eDVBDBSatellitesQuery: public eDVBDBListQuery

@@ -11,6 +11,7 @@ from skin import parseBoolean, parseFont, parseInteger
 from timer import TimerEntry
 from Components.ActionMap import HelpableActionMap
 from Components.config import ConfigClock, ConfigDateTime, ConfigIP, ConfigSelection, ConfigSubDict, ConfigText, ConfigYesNo, config, configfile
+from Components.DateTimes import dateTimes
 from Components.GUIComponent import GUIComponent
 from Components.Label import Label
 from Components.ScrollLabel import ScrollLabel
@@ -608,7 +609,10 @@ class TimerOverviewBase(Screen):
 	def showTimerLog(self):
 		timer = self["timerlist"].getCurrent()
 		if timer:
-			self.session.openWithCallback(self.editTimerCallback, TimerLog, timer)
+			if hasattr(timer, "log_entries"):
+				self.session.open(TimerLog, timer)
+			else:
+				self.session.open(MessageBox, _("<no log found>"), MessageBox.TYPE_INFO, timeout=5)
 
 	def keyGoTop(self):
 		self["timerlist"].instance.goTop()
@@ -1023,7 +1027,9 @@ class RecordTimerOverview(TimerOverviewBase):
 			return
 		if result[0]:
 			entry = result[1]
-			if entry.external:
+			if getattr(entry, "external_prev", entry.external) != entry.external:  # A conflict can return a timer that was never edited.
+				self.fallbackTimer.moveTimer(entry, lambda newEntry: self.addTimerCallback((True, newEntry)), self.reloadTimerList)
+			elif entry.external:
 				self.fallbackTimer.editTimer(entry, self.reloadTimerList)
 			else:
 				timerSanityCheck = TimerSanityCheck(self.session.nav.RecordTimer.timer_list, entry)
@@ -1316,7 +1322,7 @@ class SchedulerEdit(Setup):
 			ipAddress = timerIPAddress[i] if (len(timerIPAddress) > i and len(timerIPAddress[i].split(".")) == 4) else "0.0.0.0"
 			self.timerIPAddress.append(ConfigIP(default=[int(x) for x in ipAddress.split(".")]))
 		self.timerRepeatPeriod = ConfigSelection(default=repeated, choices=REPEAT_OPTIONS)
-		self.timerRepeatStartDate = ConfigDateTime(default=self.timer.repeatedbegindate, formatstring=config.usage.date.daylong.value, increment=86400)
+		self.timerRepeatStartDate = ConfigDateTime(default=self.timer.repeatedbegindate, formatstring=dateTimes.dateShortDayShortMonth, increment=86400)
 		self.timerWeekday = ConfigSelection(default=weekday, choices=DAY_NAMES)
 		self.timerDay = {}
 		for day in DAY_LIST:
@@ -1458,6 +1464,8 @@ class SchedulerEdit(Setup):
 
 
 class RecordTimerEdit(Setup):
+	fallbackDefault = True
+
 	def __init__(self, session, timer):
 		self.timer = timer
 		self.timer.service_ref_prev = self.timer.service_ref
@@ -1468,12 +1476,27 @@ class RecordTimerEdit(Setup):
 		self.fallbackInfo = None
 		self.initEndTime = True
 		self.session = session  # We need session before createConfig.
-		if not self.timer.external_prev and config.usage.remote_fallback_external_timer.value and config.usage.remote_fallback.value and config.usage.remote_fallback_external_timer_default.value:
+		if self.fallbackDefault and not self.timer.external_prev and config.usage.remote_fallback_external_timer.value and config.usage.remote_fallback.value and config.usage.remote_fallback_external_timer_default.value:
 			self.timer.external_prev = self.timer not in session.nav.RecordTimer.timer_list and self.timer not in session.nav.RecordTimer.processed_timers
+			self.timer.external = self.timer.external_prev
 		self.createConfig()
 		if self.timer.external:
 			FallbackTimerDirs(self, self.fallbackResult)
 		Setup.__init__(self, session, "RecordTimer")
+		self.timerDatabaseClosed = False
+		self.onClose.append(self.closeRecordingDatabase)
+		self.onLayoutFinish.append(self.checkRecordingDatabase)
+
+	def checkRecordingDatabase(self):
+		def checked(available):
+			if not getattr(self, "timerDatabaseClosed", True):
+				self.timerDatabaseAvailable = bool(available)
+				self.createSetup()
+
+		self.session.nav.RecordTimer.checkRecordingDatabase(checked)
+
+	def closeRecordingDatabase(self):
+		self.timerDatabaseClosed = True
 
 	def fallbackResult(self, locations, default, tags):
 		self.fallbackInfo = (locations, default, tags)
@@ -1521,14 +1544,16 @@ class RecordTimerEdit(Setup):
 		])
 		self.timerRepeat = ConfigSelection(default=type, choices=REPEAT_CHOICES)
 		self.timerRepeatPeriod = ConfigSelection(default=repeated, choices=REPEAT_OPTIONS)
-		self.timerRepeatStartDate = ConfigDateTime(default=self.timer.repeatedbegindate, formatstring=config.usage.date.daylong.value, increment=86400)
+		self.timerRepeatStartDate = ConfigDateTime(default=self.timer.repeatedbegindate, formatstring=dateTimes.dateShortDayShortMonth, increment=86400)
 		self.timerWeekday = ConfigSelection(default=weekday, choices=DAY_NAMES)
 		self.timerDay = ConfigSubDict()
 		for day in DAY_LIST:
 			self.timerDay[day] = ConfigYesNo(default=days[day])
 		self.timerRename = ConfigYesNo(default=self.timer.rename_repeat != 0)
-		# self.timerStartDate = ConfigDateTime(default=self.timer.begin, formatstring=config.usage.date.daylong.value, increment=86400)
-		self.timerStartDate = ConfigDateTime(default=self.timer.eventBegin, formatstring=config.usage.date.daylong.value, increment=86400)
+		self.timerAutoAdjust = ConfigYesNo(default=self.timer.autoadjust)
+		self.timerAllowDuplicate = ConfigYesNo(default=self.timer.allow_duplicate)
+		self.timerDatabaseAvailable = False
+		self.timerStartDate = ConfigDateTime(default=self.timer.eventBegin, formatstring=dateTimes.dateShortDayShortMonth, increment=86400)
 		# self.timerStartTime = ConfigClock(default=self.timer.begin)
 		self.timerStartTime = ConfigClock(default=self.timer.eventBegin)
 		marginChoices = [(x, ngettext("%d Minute", "%d Minutes", x) % x) for x in range(121)]
@@ -1594,8 +1619,11 @@ class RecordTimerEdit(Setup):
 			callback(self)
 
 	def changedEntry(self):
-		Setup.changedEntry(self)
 		current = self["config"].getCurrent()[1]
+		if current == self.timerFallback and self.timerFallback.value and not self.timer.external_prev and self.timer.state in (TimerEntry.StatePrepared, TimerEntry.StateRunning):
+			self.timerFallback.value = False  # A prepared or running recording can not be moved.
+			self.session.open(MessageBox, _("A prepared or running timer can not be moved to the fallback tuner."), MessageBox.TYPE_ERROR)
+		Setup.changedEntry(self)
 		if current == self.timerFallback:
 			self.timer.external = self.timerFallback.value
 			self.selectionChanged()  # Force getSpace().
@@ -1613,6 +1641,11 @@ class RecordTimerEdit(Setup):
 		Setup.selectionChanged(self)
 		if self.timerType.value != "zap":
 			self.getSpace()  # TODO This will be called every time on selectionChanged and that's not good.
+			handler = getattr(self.session.nav, "ipToSAT", None)
+			if hasattr(handler, "recordingWarning"):
+				message = handler.recordingWarning(self.timerServiceReference)
+				if message:
+					self["description"].setText("\n\n".join(filter(None, (self["description"].getText(), message))))
 
 	def keySelect(self):
 		current = self["config"].getCurrent()[1]
@@ -1649,6 +1682,10 @@ class RecordTimerEdit(Setup):
 		if not self.timerServiceReference.isRecordable():
 			self.session.openWithCallback(keySaveCallback, MessageBox, "%s\n\n%s" % (_("Error: The selected service can't be recorded!"), _("Do you want to select another service?")), MessageBox.TYPE_YESNO, default=False, typeIcon=MessageBox.TYPE_ERROR, windowTitle=self.getTitle())
 			return
+		if self.timerType.value != "zap":
+			handler = getattr(self.session.nav, "ipToSAT", None)
+			if hasattr(handler, "validateRecordingTimer") and not handler.validateRecordingTimer(self.timerServiceReference, external=self.timerFallback.value):
+				return
 		for callback in onRecordTimerSave:
 			callback(self)
 		self.timer.name = self.timerName.value
@@ -1657,6 +1694,8 @@ class RecordTimerEdit(Setup):
 		self.timer.always_zap = self.timerType.value == "zap+record"
 		self.timer.precondition = self.timerPrecondition.value if self.timerType.value == "zap" else 0
 		self.timer.rename_repeat = 1 if self.timerRename.value else 0
+		self.timer.autoadjust = self.timerAutoAdjust.value and not self.timerFallback.value and not self.timer.justplay
+		self.timer.allow_duplicate = self.timerAllowDuplicate.value
 		if self.timerType.value == "zap" and not self.timerHasEndTime.value:
 			self.timerAfterEvent.value = "nothing"
 			self.timerMarginAfter.value = 0
@@ -1710,6 +1749,8 @@ class RecordTimerEdit(Setup):
 		self.timer.eventBegin = eventBegin
 		self.timer.eventEnd = eventEnd
 		self.timer.marginAfter = marginAfter
+		if not self.timer.repeated or (self.timer.begin, self.timer.end, self.timerServiceReference) != (self.timer.begin_prev, self.timer.end_prev, self.timer.service_ref_prev):
+			self.timer.autoAdjustBegin = self.timer.autoAdjustEnd = None
 		self.timer.hasEndTime = self.timerHasEndTime.value
 		self.timer.service_ref = self.timerServiceReference
 		self.timer.descramble = {
@@ -1763,6 +1804,7 @@ class RecordTimerEdit(Setup):
 				self.timerService.setCurrentText(self.timerServiceReference.getServiceName())
 				for callback in onRecordTimerChannelChange:
 					callback(self)
+				self.selectionChanged()
 
 		if not self.timer.external:  # TODO Fallback.
 			from Screens.ChannelSelection import SimpleChannelSelection  # This must be here to avoid a boot loop!
@@ -1848,6 +1890,8 @@ class RecordTimerEdit(Setup):
 
 
 class InstantRecordTimerEdit(RecordTimerEdit):
+	fallbackDefault = False  # Instant timers are always local.
+
 	def __init__(self, session, timer, zap=0, zaprecord=0):
 		RecordTimerEdit.__init__(self, session, timer)
 		self.timer.justplay = zap
@@ -1993,25 +2037,31 @@ class TimerLog(Screen):
 
 	def refreshLog(self):
 		self.timerLog = self.timer.log_entries[:]
-		self["log"].setText("\n".join(["%s: %s" % (strftime("%s %s" % (config.usage.date.long.value, config.usage.time.short.value), localtime(x[0])), x[2]) for x in self.timerLog]))
+		self.logCleared = False
+		dateFormat = f"{dateTimes.dateNoDayShortMonth} {dateTimes.timeShort}"
+		self["log"].setText("\n".join(f"{dateTimes.getDate(localtime(x[0]), dataFormat=dateFormat)}: {x[2]}" for x in self.timerLog))
 		self.refreshButtons()
 
 	def refreshButtons(self):
-		self["key_blue"].setText(_("Clear Log") if self.timerLog else "")
-		self["key_green"].setText(_("Save") if self.timerLog != self.timer.log_entries else "")
+		self["key_blue"].setText(_("Clear Log") if self.timerLog and not self.logCleared else "")
+		self["key_green"].setText(_("Save") if self.logCleared else "")
 
 	def keyCancel(self):
 		self.close((False,))
 
 	def keySave(self):
-		if self.timerLog == self.timer.log_entries:
+		count = len(self.timerLog)
+		if not self.logCleared or self.timer.log_entries[:count] != self.timerLog:
 			self.close((False,))
 		else:
-			self.timer.log_entries = self.timerLog
+			del self.timer.log_entries[:count]  # Keep entries added while the log was open.
+			timerManager = getattr(self.timer, "Timer", None)
+			if timerManager is not None:
+				timerManager.saveTimers()
 			self.close((True, self.timer))
 
 	def keyClearLog(self):
-		self.timerLog = []
+		self.logCleared = bool(self.timerLog)
 		self["log"].setText("")
 		self.refreshButtons()
 

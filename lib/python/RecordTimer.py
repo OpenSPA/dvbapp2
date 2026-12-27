@@ -1,9 +1,12 @@
 from bisect import insort
+from copy import copy
 from datetime import datetime
+from errno import ENOSPC
 from os import W_OK, access, fsync, makedirs, remove, rename, statvfs
-from os.path import exists, isdir, ismount, realpath
+from os.path import exists, isdir, isfile, ismount, join, realpath
 from threading import Thread, Timer as ThreadTimer
 from time import ctime, localtime, strftime, time
+from twisted.internet.threads import deferToThread
 
 from enigma import eActionMap, eEPGCache, eServiceEventEnums, eServiceReference, eStreamServer, eTimer, getBestPlayableServiceReference, iPlayableService, iRecordableService, pNavigation, quitMainloop, setPreferredTuner
 
@@ -11,8 +14,8 @@ import NavigationInstance
 from timer import Timer, TimerEntry
 from Components.config import config
 from Components.Harddisk import findMountPoint
-import Components.RecordingConfig
-Components.RecordingConfig.InitRecordingConfig()
+from Components.RecordingConfig import InitRecordingConfig
+InitRecordingConfig()
 from Components.SystemInfo import BoxInfo, getBoxDisplayName
 from Components.ScrambledRecordings import ScrambledRecordings
 from Components.TimerSanityCheck import TimerSanityCheck
@@ -182,6 +185,70 @@ class RecordTimer(Timer):
 		self.onTimerRemoved = []
 		self.onTimerChanged = []
 		self.fallbackTimerlist = []
+		self.databaseChecks = 0
+
+	def checkRecordingDatabase(self, callback, event=None):
+		if self.databaseChecks >= 2:
+			callback(None)
+			return
+		try:
+			# Load the optional plugin only after Enigma2 has initialized its configuration.
+			from Plugins.Extensions.e2MDB import get_database_dir
+			from Plugins.Extensions.e2MDB.E2MDBDatabase import MediaDB
+			databasePath = get_database_dir()
+		except ImportError:
+			callback(None)
+			return
+		except Exception as err:
+			print(f"[RecordTimer] E2MDB check unavailable: {err}")
+			callback(None)
+			return
+
+		def query():
+			if not isfile(join(databasePath, "media.db")):
+				return None
+			database = MediaDB()
+			database.set_path(databasePath)
+			return database.is_title_in_database(*event) if event is not None else bool(database.search(limit=1))
+
+		# Storage and SQLite waits must not block the GUI or hold up a recording.
+		self.databaseChecks += 1
+		timeout = eTimer()
+		callbacks = [callback]
+
+		def complete(result):
+			timeout.stop()
+			if callbacks:
+				callbacks.pop()(result)
+
+		def finished(result):
+			self.databaseChecks -= 1
+			complete(result)
+
+		def failed(failure):
+			print(f"[RecordTimer] E2MDB check unavailable: {failure.getErrorMessage()}")
+			finished(None)
+
+		timeout.callback.append(lambda: complete(None))
+		timeout.start(3000, True)
+		deferToThread(query).addCallbacks(finished, failed)
+
+	def processActivation(self):
+		changed = False
+		for timer in self.timer_list[:]:
+			if timer.updateEpgTimes(self.timer_list):
+				changed = True
+				for callback in getattr(self, "onTimerChanged", ()):
+					callback(timer)
+		if changed:
+			self.timer_list.sort()
+			self.saveTimers()
+		Timer.processActivation(self)
+
+	def setNextActivation(self, now, when):
+		if any(x.autoadjust and not x.disabled for x in self.timer_list):
+			when = min(when, now + 30)
+		Timer.setNextActivation(self, now, when)
 
 	def loadTimers(self):
 		if exists(TIMER_XML_FILE):
@@ -216,8 +283,13 @@ class RecordTimer(Timer):
 			timerEntry.append(f"eventEnd=\"{timer.eventEnd}\"")
 			timerEntry.append(f"marginAfter=\"{timer.marginAfter}\"")
 			timerEntry.append(f"hasEndTime=\"{timer.hasEndTime}\"")
+			timerEntry.append(f"autoadjust=\"{int(timer.autoadjust)}\"")
+			timerEntry.append(f"allow_duplicate=\"{int(timer.allow_duplicate)}\"")
+			if timer.repeated and timer.autoAdjustBegin is not None:
+				timerEntry.append(f"autoAdjustBegin=\"{timer.autoAdjustBegin}\"")
+				timerEntry.append(f"autoAdjustEnd=\"{timer.autoAdjustEnd}\"")
 			timerEntry.append(f"serviceref=\"{stringToXML(str(timer.service_ref))}\"")
-			if timer.eit:
+			if timer.eit is not None:
 				timerEntry.append(f"eit=\"{timer.eit}\"")
 			if timer.cridSeries or timer.cridEpisode or timer.cridRecommendation:
 				timerEntry.append(f"cridSeries=\"{timer.cridSeries}\"")
@@ -335,7 +407,8 @@ class RecordTimer(Timer):
 			serviceRef, begin, end, name, description, eit, disabled, justplay, afterevent,
 			dirname=location, tags=tags, descramble=descramble, record_ecm=recordEcm,
 			isAutoTimer=isAutoTimer, ice_timer_id=iceTimerId, always_zap=alwaysZap, rename_repeat=renameRepeat,
-			precondition=precondition
+			precondition=precondition, autoadjust=timerDom.get("autoadjust", "0").lower() in ("1", "true", "yes"),
+			allow_duplicate=timerDom.get("allow_duplicate", "1").lower() in ("1", "true", "yes")
 		)
 		timer.marginBefore = marginBefore
 		timer.eventBegin = eventBegin
@@ -347,6 +420,9 @@ class RecordTimer(Timer):
 		timer.cridEpisode = cridEpisode
 		timer.cridRecommendation = cridRecommendation
 		timer.repeated = int(repeated)
+		if timer.repeated and timerDom.get("autoAdjustBegin") and timerDom.get("autoAdjustEnd"):
+			timer.autoAdjustBegin = int(timerDom.get("autoAdjustBegin"))
+			timer.autoAdjustEnd = int(timerDom.get("autoAdjustEnd"))
 		timer.vpsplugin_overwrite = (vpsOverwrite and vpsOverwrite == "1")
 		timer.vpsplugin_enabled = (vpsEnabled and vpsEnabled == "1")
 		if vpsTime and vpsTime != "None":
@@ -371,6 +447,7 @@ class RecordTimer(Timer):
 	# abort the timer. Don't run trough all the stages.
 	#
 	def doActivate(self, timer):
+		handler = getattr(NavigationInstance.instance, "ipToSAT", None)
 		# OpenSPA [norhap] IPTV actions with a player other than ServiceMP3 used.
 		if "%3a/" in timer.service_ref.ref.toString():
 			message = "Stream IPTV " + timer.service_ref.ref.toString()[:4] + " " + _("It is not possible to record with") + " " + player + " " + _("enabled")
@@ -385,16 +462,30 @@ class RecordTimer(Timer):
 			elif player == "ServiceHisilicon":
 				timer.state = RecordTimerEntry.StateEnded
 				AddPopup(message, type=MessageBox.TYPE_ERROR, timeout=0, id="TimerLoadFailed")
-		elif isPluginInstalled("IPToSAT"):
+		elif not hasattr(handler, "prepareRecording") and hasattr(NavigationInstance.instance, "RecordTimer") and isPluginInstalled("IPToSAT"):
 			from Plugins.Extensions.IPToSAT.plugin import isIPToSAT
 			if isIPToSAT() and config.plugins.IPToSAT.enable.value:
 				timer.state = RecordTimerEntry.StateEnded
 				message = _("It is not possible to record channels satellite") + " " + "IPToSAT " + config.plugins.IPToSAT.player.value + " " + _("enabled")
 				AddPopup(message, type=MessageBox.TYPE_ERROR, timeout=0, id="TimerLoadFailed")
-		if timer.shouldSkip():
+		waitingForIPToSAT = False
+		skip = timer.shouldSkip()
+		if not skip and timer.state == RecordTimerEntry.StateWaiting and not timer.justplay:
+			if not hasattr(NavigationInstance.instance, "RecordTimer") and isPluginInstalled("IPToSAT"):
+				timer.start_prepare = int(time()) + 1
+				waitingForIPToSAT = True
+			elif hasattr(handler, "prepareRecording"):
+				status = handler.prepareRecording(timer)
+				if status == "waiting":
+					timer.start_prepare = int(time()) + 1
+					waitingForIPToSAT = True
+				elif status == "failed":
+					timer.failed = True
+					timer.state = RecordTimerEntry.StateEnded
+		if skip:
 			timer.clearZapBack()
 			timer.state = RecordTimerEntry.StateEnded
-		else:
+		elif not waitingForIPToSAT and timer.state < RecordTimerEntry.StateEnded:
 			# When active returns True this means "accepted", otherwise, the current
 			# state is kept. The timer entry itself will fix up the delay.
 			if timer.activate():
@@ -406,10 +497,24 @@ class RecordTimer(Timer):
 		if timer.state < RecordTimerEntry.StateEnded:  # Did this timer reach the last state?
 			insort(self.timer_list, timer)  # No, sort it into active list.
 		else:  # Yes, process repeated, and re-add.
+			if hasattr(handler, "finishRecording"):
+				handler.finishRecording(timer)
 			if getattr(timer, "tunerHandoff", None):
 				timer.tunerHandoff.finish(False)
 			if timer.repeated:
-				timer.processRepeated()
+				adjusted = timer.autoAdjustBegin is not None
+				skippedDuplicate = timer.duplicateCheck and timer.duplicateCheck["duplicate"]
+				if adjusted:
+					timer.begin, timer.end = timer.autoAdjustBegin, timer.autoAdjustEnd
+					timer.autoAdjustBegin = timer.autoAdjustEnd = None
+				timer.processRepeated(findNextEvent=bool(timer.failed or adjusted or skippedDuplicate))
+				self.cleanupLog(timer, config.recording.keep_timers.value)  # Remove old log entries as set in config.
+				if adjusted:
+					timer.eventBegin = timer.begin + timer.marginBefore
+					timer.eventEnd = timer.end - timer.marginAfter
+				timer.duplicateCheck = None
+				timer.failed = False
+				timer.lastend = 0
 				timer.state = RecordTimerEntry.StateWaiting
 				timer.first_try_prepare = 0  # Changed from a Boolean to a counter, not renamed for compatibility with OpenWebif.
 				timer.messageBoxAnswerPending = False
@@ -734,15 +839,29 @@ def createRecordTimerEntry(timer):
 	entry = RecordTimerEntry(
 		timer.service_ref, timer.begin, timer.end, timer.name, timer.description, timer.eit, timer.disabled,
 		timer.justplay, timer.afterEvent, dirname=timer.dirname, tags=timer.tags, descramble=timer.descramble,
-		record_ecm=timer.record_ecm, always_zap=timer.always_zap, rename_repeat=timer.rename_repeat
+		record_ecm=timer.record_ecm, always_zap=timer.always_zap, rename_repeat=timer.rename_repeat,
+		isAutoTimer=timer.isAutoTimer, ice_timer_id=timer.ice_timer_id, precondition=timer.precondition,
+		autoadjust=getattr(timer, "autoadjust", False), allow_duplicate=getattr(timer, "allow_duplicate", True),
+		cridSeries=getattr(timer, "cridSeries", None), cridEpisode=getattr(timer, "cridEpisode", None), cridRecommendation=getattr(timer, "cridRecommendation", None)
 	)
+	entry.marginBefore = timer.marginBefore
+	entry.marginAfter = timer.marginAfter
+	entry.eventBegin = timer.eventBegin
+	entry.eventEnd = timer.eventEnd
+	entry.repeated = timer.repeated
+	entry.repeatedbegindate = timer.repeatedbegindate
 	entry.hasEndTime = timer.hasEndTime
 	entry.zapBack = getattr(timer, "zapBack", False)
+	entry.autoAdjustBegin = getattr(timer, "autoAdjustBegin", None)
+	entry.autoAdjustEnd = getattr(timer, "autoAdjustEnd", None)
+	entry.vpsplugin_enabled = getattr(timer, "vpsplugin_enabled", None)
+	entry.vpsplugin_overwrite = getattr(timer, "vpsplugin_overwrite", None)
+	entry.vpsplugin_time = getattr(timer, "vpsplugin_time", None)
 	return entry
 
 
 class RecordTimerEntry(TimerEntry):
-	def __init__(self, serviceref, begin, end, name, description, eit, disabled=False, justplay=TIMERTYPE.JUSTPLAY, afterEvent=AFTEREVENT.DEFAULT, checkOldTimers=False, dirname=None, tags=None, descramble="notset", record_ecm="notset", rename_repeat=True, isAutoTimer=False, ice_timer_id=None, always_zap=TIMERTYPE.ALWAYS_ZAP, MountPath=None, fixDescription=False, cridSeries=None, cridEpisode=None, cridRecommendation=None, filename=None, precondition=0):
+	def __init__(self, serviceref, begin, end, name, description, eit, disabled=False, justplay=TIMERTYPE.JUSTPLAY, afterEvent=AFTEREVENT.DEFAULT, checkOldTimers=False, dirname=None, tags=None, descramble="notset", record_ecm="notset", rename_repeat=True, isAutoTimer=False, ice_timer_id=None, always_zap=TIMERTYPE.ALWAYS_ZAP, MountPath=None, fixDescription=False, cridSeries=None, cridEpisode=None, cridRecommendation=None, filename=None, precondition=0, autoadjust=False, allow_duplicate=True):
 		TimerEntry.__init__(self, int(begin), int(end))
 		# print("[RecordTimerEntry] DEBUG: Running init code.")
 		self.marginBefore = (getattr(config.recording, "zap_margin_before" if justplay == TIMERTYPE.ZAP else "margin_before").value * 60)
@@ -785,6 +904,12 @@ class RecordTimerEntry(TimerEntry):
 		self.name = name
 		self.description = description
 		self.eit = eit
+		self.autoadjust = bool(autoadjust)
+		self.allow_duplicate = bool(allow_duplicate)
+		self.autoAdjustBegin = None
+		self.autoAdjustEnd = None
+		self.autoAdjustConflict = None
+		self.duplicateCheck = None
 		self.cridSeries = cridSeries
 		self.cridEpisode = cridEpisode
 		self.cridRecommendation = cridRecommendation
@@ -873,6 +998,26 @@ class RecordTimerEntry(TimerEntry):
 		disabled = ", Disabled" if self.disabled else ""
 		return f"RecordTimerEntry(name={self.name}, begin={ctime(self.begin)}, end={ctime(self.end)}, serviceref={self.service_ref}, justplay={self.justplay}, isAutoTimer={self.isAutoTimer}{iceTV}{disabled})"
 
+	def handleRecordingStorageError(self):
+		now = int(time())
+		if self.mountPathErrorNumber < 3 and self.mountPathRetryCounter < 3 and now + 5 < self.end:
+			self.mountPathRetryCounter += 1
+			self.start_prepare = now + 5
+			self.log(0, f"Next try in 5 seconds.  ({self.mountPathRetryCounter}/3)")
+			return False
+		message = _("Write error at start of recording. %s\n%s") % ((_("Storage device not found!"), _("Storage device not writable!"), _("Storage device full!"))[self.mountPathErrorNumber - 1], self.name)
+		if InfoBar and InfoBar.instance:
+			InfoBar.instance.openInfoBarMessage(message, MessageBox.TYPE_ERROR, timeout=20)
+		else:
+			AddPopup(message, MessageBox.TYPE_ERROR, timeout=20, id="DiskFullMessage")
+		self.mountPathRetryCounter = 0
+		self.failed = True
+		self.next_activation = now
+		self.lastend = self.end
+		self.end = now + 5
+		self.backoff = 0
+		return True
+
 	def activate(self):
 		global InfoBar, wasRecTimerWakeup
 		if not InfoBar:
@@ -887,6 +1032,14 @@ class RecordTimerEntry(TimerEntry):
 			self.log(5, f"Activating state {nextState}.")
 		# print("[RecordTimer] Activate called", time(), nextState, self.first_try_prepare, " pending ", self.messageBoxAnswerPending, " justTried ", self.justTriedFreeingTuner, " show ", self.messageStringShow, self.messageString)  # DEBUG: remove.
 		if nextState == self.StatePrepared:
+			if not self.allow_duplicate and not self.justplay and not self.isPVRDescramble and not self.cancelled:
+				if not self.checkDuplicateRecording():
+					self.start_prepare = int(time()) + 1
+					return False
+				if self.duplicateCheck and self.duplicateCheck["duplicate"]:
+					self.log(0, "Recording skipped: already present in E2MDB.")
+					self.state = self.StateEnded
+					return False
 			if getattr(self, "tunerHandoff", None) and not self.tunerHandoff.isValid():
 				self.tunerHandoff.finish(False)
 			if self.messageBoxAnswerPending:
@@ -897,23 +1050,8 @@ class RecordTimerEntry(TimerEntry):
 				self.justTriedFreeingTuner = False
 				return False
 			if not self.justplay and not self.freespace():
-				if self.mountPathErrorNumber < 3 and self.mountPathRetryCounter < 3:
-					self.mountPathRetryCounter += 1
-					self.start_prepare = int(time()) + 5  # tryPrepare in 5 seconds.
-					self.log(0, f"Next try in 5 seconds.  ({self.mountPathRetryCounter}/3)")
-					return False
-				message = _("Write error at start of recording. %s\n%s") % ((_("Storage device not found!"), _("Storage device not writable!"), _("Storage device full!"))[self.mountPathErrorNumber - 1], self.name)
-				if InfoBar and InfoBar.instance:
-					InfoBar.instance.openInfoBarMessage(message, MessageBox.TYPE_ERROR, timeout=20)
-				else:
-					AddPopup(message, MessageBox.TYPE_ERROR, timeout=20, id="DiskFullMessage")
-				self.failed = True
-				self.next_activation = int(time())
-				self.lastend = self.end
-				self.end = int(time()) + 5  # DEBUG: Check that this is the bug for 0Byte recordings!
-				self.backoff = 0
-				return True
-			if self.always_zap:
+				return self.handleRecordingStorageError()
+			if self.always_zap and not getattr(self, "iptosatRecordingProtected", False):
 				Screens.Standby.TVinStandby.skipHdmiCecNow("zapandrecordtimer")
 				if Screens.Standby.inStandby:
 					self.wasInStandby = True
@@ -930,6 +1068,22 @@ class RecordTimerEntry(TimerEntry):
 						self.failureCB(True)
 						self.log(5, "Zap to recording service.")
 			if self.tryPrepare():
+				if not self.justplay:
+					# Reserve the filename before another timer can select it.
+					filename = f"{self.Filename}{self.record_service.getFilenameExtension()}"
+					try:
+						open(filename, "w").close()
+					except OSError as err:
+						self.log(16, f"Failed to reserve recording file '{filename}': {err}")
+						self.mountPathErrorNumber = 3 if err.errno == ENOSPC else 2
+						if self.isPVRDescramble:
+							self.PVRFilename = self.Filename
+						advance = self.handleRecordingStorageError()
+						NavigationInstance.instance.stopRecordService(self.record_service)
+						self.record_service = None
+						self.setRecordingPreferredTuner(setdefault=True)
+						return advance
+					self.mountPathRetryCounter = 0
 				if DEBUG:
 					self.log(6, "Prepare okay, waiting for begin.")
 				if self.messageStringShow:
@@ -938,11 +1092,7 @@ class RecordTimerEntry(TimerEntry):
 						InfoBar.instance.openInfoBarMessage(message, MessageBox.TYPE_INFO, timeout=20)
 					else:
 						AddNotification(MessageBox, message, MessageBox.TYPE_INFO, timeout=20)
-				# Create the recording file to "reserve" the filename as another recording at the same time on another
-				# service can try to record the same event (i.e. cable / satellite) then the second recording needs
-				# its own extension. When we create the file here that calculateFilename is happy.
 				if not self.justplay:
-					open(self.Filename + self.record_service.getFilenameExtension(), "w").close()
 					# Give the Trashcan a chance to clean up. Need try/except as Trashcan.instance may not exist
 					# for a missed recording started at boot-time.
 					try:
@@ -954,6 +1104,12 @@ class RecordTimerEntry(TimerEntry):
 				self.backoff = 0
 				return True
 			self.log(7, "Prepare failed!")
+			if getattr(self, "iptosatRecordingRef", None) is not None:
+				self.log(7, "IPToSAT URL preparation failed; DVB tuner recovery is not applicable.")
+				if self.start_prepare <= int(time()):
+					self.do_backoff()
+					self.start_prepare = int(time()) + self.backoff
+				return False
 			if eStreamServer.getInstance().getConnectedClients():
 				eStreamServer.getInstance().stopStream()
 				return False
@@ -1106,7 +1262,7 @@ class RecordTimerEntry(TimerEntry):
 				return True
 		elif nextState == self.StateEnded or nextState == self.StateFailed:
 			oldEnd = self.end
-			if self.setAutoincreaseEnd():
+			if not self.failed and self.setAutoincreaseEnd():
 				self.log(12, f"Auto increase recording length {int((self.end - oldEnd) / 60)} minute(s).")
 				self.state -= 1
 				return True
@@ -1376,7 +1532,6 @@ class RecordTimerEntry(TimerEntry):
 		else:
 			if DEBUG:
 				self.log(0, "Found enough free space to record.")
-			self.mountPathRetryCounter = 0
 			self.mountPathErrorNumber = 0
 			self.mountPath = dirname
 			return True
@@ -1414,16 +1569,93 @@ class RecordTimerEntry(TimerEntry):
 		return self.Filename
 
 	def getEventFromEPGId(self, id=None):
-		id = id or self.eit
+		id = self.eit if id is None else id
 		epgCache = eEPGCache.getInstance()
 		reference = self.service_ref and self.service_ref.ref
-		return id and epgCache.lookupEventId(reference, id) or None
+		return epgCache.lookupEventId(reference, id) if id is not None else None
 
 	def getEventFromEPG(self):
 		epgCache = eEPGCache.getInstance()
 		queryTime = self.begin + (self.end - self.begin) // 2
 		reference = self.service_ref and self.service_ref.ref
 		return epgCache.lookupEventTime(reference, queryTime)
+
+	def processRepeated(self, findRunningEvent=True, findNextEvent=False):
+		# On startup the last adjusted occurrence may already have ended. Advance
+		# from the saved wall-clock schedule, not from yesterday's EPG shift.
+		if self.repeated and self.autoAdjustBegin is not None and self.state == self.StateWaiting and self.end < time():
+			self.begin, self.end = self.autoAdjustBegin, self.autoAdjustEnd
+			self.autoAdjustBegin = self.autoAdjustEnd = None
+			findNextEvent = findNextEvent or self.end >= time()
+		begin = self.begin
+		TimerEntry.processRepeated(self, findRunningEvent, findNextEvent)
+		if self.autoadjust and self.repeated and self.begin != begin:
+			self.eventBegin = self.begin + self.marginBefore
+			self.eventEnd = self.end - self.marginAfter
+			self.duplicateCheck = None
+
+	def updateEpgTimes(self, timerList):
+		if not self.autoadjust or self.disabled or self.cancelled or self.failed or self.justplay or self.isPVRDescramble or self.external or self.vpsplugin_enabled or self.state >= self.StateEnded:
+			return False
+		# Repeating timers select a new event at their original time each day.
+		# Once selected, follow its EIT rather than whichever event replaces it.
+		if self.repeated and self.autoAdjustBegin is None:
+			queryTime = (self.begin + self.marginBefore + self.end - self.marginAfter) // 2
+			event = eEPGCache.getInstance().lookupEventTime(self.service_ref.ref, queryTime)
+		else:
+			event = self.getEventFromEPGId()
+		if event is None or event.getDuration() <= 0:
+			return False
+		eventBegin = event.getBeginTime()
+		eventEnd = eventBegin + event.getDuration()
+		# Discard expired/reused event IDs instead of moving a timer to another day.
+		if eventEnd <= time() or abs(eventBegin - self.eventBegin) > 12 * 3600:
+			return False
+		begin = eventBegin - self.marginBefore if self.state < self.StateRunning else self.begin
+		end = eventEnd + self.marginAfter
+		if end <= begin:
+			return False
+		anchored = self.repeated and self.autoAdjustBegin is None
+		if (begin, end) != (self.begin, self.end):
+			candidate = copy(self)
+			candidate.begin, candidate.end, candidate.repeated = begin, end, 0
+			if not TimerSanityCheck([x for x in timerList if x is not self], candidate).check():
+				if self.autoAdjustConflict != (begin, end):
+					self.log(0, "EPG time adjustment skipped because it conflicts with another timer.")
+					self.autoAdjustConflict = (begin, end)
+				return False
+			if anchored:
+				self.autoAdjustBegin, self.autoAdjustEnd = self.begin, self.end
+			self.log(0, f"EPG time adjustment: {self.begin}-{self.end} -> {begin}-{end} (margins retained).")
+			self.begin, self.end = begin, end
+			self.eventBegin, self.eventEnd = eventBegin, eventEnd
+			self.eit = event.getEventId()
+			self.autoAdjustConflict = None
+			self.timeChanged()
+			return True
+		if anchored:
+			self.autoAdjustBegin, self.autoAdjustEnd = self.begin, self.end
+			self.eventBegin, self.eventEnd = eventBegin, eventEnd
+			self.eit = event.getEventId()
+		return bool(anchored)
+
+	def checkDuplicateRecording(self):
+		event = self.getEventFromEPG() if self.repeated and self.autoAdjustBegin is None else self.getEventFromEPGId()
+		if event is None:
+			self.duplicateCheck = None
+			return True
+		metadata = (event.getEventName(), event.getShortDescription(), event.getExtendedDescription())
+		identity = (self.service_ref.ref.toString(), self.begin, self.end, metadata)
+		if not self.duplicateCheck or self.duplicateCheck["identity"] != identity:
+			check = {"identity": identity, "done": False, "duplicate": False}
+			self.duplicateCheck = check
+
+			def checked(duplicate):
+				check["duplicate"] = bool(duplicate)
+				check["done"] = True
+
+			self.Timer.checkRecordingDatabase(checked, metadata)
+		return self.duplicateCheck["done"]
 
 	def tryPrepare(self):
 		if self.justplay:
@@ -1433,7 +1665,7 @@ class RecordTimerEntry(TimerEntry):
 				self.do_backoff()
 				self.start_prepare = int(time()) + self.backoff
 				return False
-			recordingReference = self.service_ref and self.service_ref.ref
+			recordingReference = getattr(self, "iptosatRecordingRef", None) or (self.service_ref and self.service_ref.ref)
 			if recordingReference and recordingReference.flags & eServiceReference.isGroup:
 				recordingReference = getBestPlayableServiceReference(recordingReference, eServiceReference())
 				if not recordingReference:
@@ -1682,7 +1914,7 @@ class RecordTimerEntry(TimerEntry):
 
 	def gotRecordEvent(self, record, event):
 		# DEBUG: This is not working (never true), please fix. (Comparing two swig wrapped ePtrs.)
-		if record is None or self.__record_service.__deref__() != record.__deref__():
+		if record is None or self.__record_service is None or self.__record_service.__deref__() != record.__deref__():
 			return
 		# self.log(16, f"Record event {event}.")
 		if event == iRecordableService.evRecordWriteError:
@@ -1702,16 +1934,34 @@ class RecordTimerEntry(TimerEntry):
 			# Okay, the recording has been stopped. We need to properly note that in our
 			# state, with also keeping the possibility to re-try.
 			# DEBUG: This has to be done!
+		elif event == iRecordableService.evRecordFailed and record.getError() == iRecordableService.errNoProgramInfo:
+			NavigationInstance.instance.stopRecordService(self.record_service)
+			self.record_service = None
+			self.failed = True
+			self.lastend = self.end
+			self.end = int(time()) + 5
+			# Complete through the normal end state, including timers still preparing.
+			self.state = self.StateRunning
+			self.backoff = 0
+			self.log(16, "Recording stopped: no programme information after repeated attempts.")
+			AddPopup(text=_("Recording failed because the channel's programme information could not be received.\n%s") % self.name, type=MessageBox.TYPE_ERROR, timeout=20, id="RecordingProgramInfo")
+			NavigationInstance.instance.RecordTimer.timer_list.sort()
+			NavigationInstance.instance.RecordTimer.calcNextActivation()
 		elif event == iRecordableService.evStart:
 			if self.pvrConvert:
 				return
 			text = _("A recording has been started:\n%s") % self.name
+			handler = getattr(NavigationInstance.instance, "ipToSAT", None)
+			if hasattr(handler, "recordingWarning"):
+				message = handler.recordingWarning(self.service_ref, active=True)
+				if message:
+					text = "\n".join((text, message))
 			notify = config.usage.show_message_when_recording_starts.value and not Screens.Standby.inStandby
 			if self.dirnameHadToFallback:
 				text = "\n".join((text, _("Please note that the previously selected media could not be accessed and therefore the default directory is being used instead.")))
 				notify = True
 			if notify:
-				AddPopup(text=text, type=MessageBox.TYPE_INFO, timeout=3)
+				AddPopup(text=text, type=MessageBox.TYPE_INFO, timeout=10)
 		elif event == iRecordableService.evRecordAborted:
 			NavigationInstance.instance.RecordTimer.removeEntry(self)
 		elif event == iRecordableService.evGstRecordEnded:

@@ -1,3 +1,4 @@
+from glob import glob
 from os.path import exists
 from sys import maxsize
 from usb import busses
@@ -61,24 +62,40 @@ class IconCheckPoller:
 
 	def jobTask(self):
 		if self.symbolNetwork and self.lcdMode:
-			linkState = "0"
-			if exists("/sys/class/net/wlan0/operstate"):
-				linkState = fileReadLine("/sys/class/net/wlan0/operstate")
-				if linkState != "down":
-					linkState = fileReadLine("/sys/class/net/wlan0/carrier")
-			elif exists("/sys/class/net/eth0/operstate"):
-				linkState = fileReadLine("/sys/class/net/eth0/operstate")
-				if linkState != "down":
-					linkState = fileReadLine("/sys/class/net/eth0/carrier")
+			if BoxInfo.getItem("GTMediaCombo"):
+				linkState = "1" if fileReadLine("/sys/class/net/eth0/operstate", "down") == "up" else "0"
+				wifi = exists("/sys/class/net/wlan0/operstate") and fileReadLine("/sys/class/net/wlan0/operstate") == "up"
+				wifiLed = "/sys/class/leds/gtcombo::wifi/brightness" if MACHINEBUILD == "gtcombo" else "/sys/class/leds/gtx::wifi/brightness"
+				fileWriteLine(wifiLed, "1" if wifi else "0")
+			else:
+				linkState = "0"
+				if exists("/sys/class/net/wlan0/operstate"):
+					linkState = fileReadLine("/sys/class/net/wlan0/operstate")
+					if linkState != "down":
+						linkState = fileReadLine("/sys/class/net/wlan0/carrier")
+				elif exists("/sys/class/net/eth0/operstate"):
+					linkState = fileReadLine("/sys/class/net/eth0/operstate")
+					if linkState != "down":
+						linkState = fileReadLine("/sys/class/net/eth0/carrier")
 			fileWriteLine("/proc/stb/lcd/symbol_network", linkState)
+		if MACHINEBUILD == "gtcombo" and exists("/sys/class/leds/gtcombo::sd/brightness"):
+			sdPresent = any(fileReadLine(x, "") == "SD" for x in glob("/sys/block/mmcblk*/device/type"))
+			fileWriteLine("/sys/class/leds/gtcombo::sd/brightness", "1" if sdPresent else "0")
 		if self.symbolUsb:
 			USBState = 0
 			try:
 				for bus in busses():
 					devices = bus.devices
 					for dev in devices:
-						if dev.deviceClass != 9 and dev.deviceClass != 2 and dev.idVendor != 3034 and dev.idVendor > 0:
-							USBState = 1
+						if dev.deviceClass == 9 or dev.idVendor <= 0 or (dev.deviceClass == 2 and MACHINEBUILD != "gtcombo"):
+							continue
+						if MACHINEBUILD == "gtxcombo":
+							# The GTX connects its LAN, SATA bridge and CI controller via USB.
+							if (dev.idVendor, dev.idProduct) in ((0x0BDA, 0x8153), (0x2109, 0x0715), (0x1B0D, 0x2F00)):
+								continue
+						elif MACHINEBUILD != "gtcombo" and dev.idVendor == 0x0BDA:
+							continue
+						USBState = 1
 			except Exception as err:
 				print("[IconCheckPoller] Error get USB devices!  (%s)" % str(err))
 			fileWriteLine("/proc/stb/lcd/symbol_usb", USBState)
@@ -268,7 +285,10 @@ def InitLcd():
 	else:
 		detected = eDBoxLCD.getInstance().detected()
 	BoxInfo.setItem("Display", detected)
+	BoxInfo.setItem("DisplayRecordingBlink", detected and BoxInfo.getItem("model") in ("h7", "h17") and exists("/proc/stb/power/vfd"))
 	config.lcd = ConfigSubsection()
+	if BoxInfo.getItem("DisplayRecordingBlink"):
+		config.lcd.blinkDuringRecording = ConfigYesNo(default=False)
 
 	if exists("/proc/stb/lcd/mode"):
 		can_lcdmodechecking = fileReadLine("/proc/stb/lcd/mode")
@@ -417,7 +437,7 @@ def InitLcd():
 		if exists("/proc/stb/fp/power4x7standby"):
 			config.usage.lcd_power4x7standby.addNotifier(setPower4x7Standby)
 
-		config.usage.lcd_power4x7suspend = ConfigOnOff(default=True)
+		config.usage.lcd_power4x7suspend = ConfigOnOff(default=not BoxInfo.getItem("GTMediaCombo"))
 		if exists("/proc/stb/fp/power4x7suspend"):
 			config.usage.lcd_power4x7suspend.addNotifier(setPower4x7Suspend)
 
@@ -658,6 +678,9 @@ def InitLcd():
 	def setPowerLEDstate2(configElement):
 		fileWriteLine("/proc/stb/power/powerled2", "on" if configElement.value else "off")
 
+	def setPowerLEDRecordingBlink(configElement):
+		fileWriteLine("/sys/module/ledtrig_stbfp/parameters/blink", "1" if configElement.value else "0")
+
 	def setPowerLEDstanbystate(configElement):
 		fileWriteLine("/proc/stb/power/standbyled", "on" if configElement.value else "off")
 
@@ -670,6 +693,9 @@ def InitLcd():
 	if BoxInfo.getItem("PowerLed2"):
 		config.usage.lcd_powerled2 = ConfigOnOff(default=True)
 		config.usage.lcd_powerled2.addNotifier(setPowerLEDstate2)
+	if BoxInfo.getItem("PowerLedRecordingBlink"):
+		config.usage.powerLEDRecordingBlink = ConfigYesNo(default=True)
+		config.usage.powerLEDRecordingBlink.addNotifier(setPowerLEDRecordingBlink)
 	if BoxInfo.getItem("StandbyPowerLed"):
 		config.usage.lcd_standbypowerled = ConfigOnOff(default=True)
 		config.usage.lcd_standbypowerled.addNotifier(setPowerLEDstanbystate)

@@ -23,6 +23,14 @@ slide is available or the slideshow is disabled (if radio backgrounds are
 enabled). A skin may provide icons/default_dab.png to replace that logo.
 Without DabImage, the existing default radio/slideshow layout is retained.
 
+For the channel list in radio-as-TV mode, provide a separate
+ChannelSelectionRadioDABList screen with a list widget and DabImage. It is
+selected when the currently playing service is DAB. RdsDecoder is available
+as a source for RadioText and RtpText. With OpenSPA's new channel selection,
+this screen uses the standard channel-list controls; the plugin's TV layout
+and event-list controls are restored outside DAB. The standalone radio player
+uses ChannelSelectionRadioDABWithEPG instead.
+
 Keep RadioText, RtpText and RassLogo in the screen. Image coordinates are
 relative to the screen; the complete image must fit inside its bounds.
 The resolution attribute lets the skin engine scale this HD example to
@@ -32,12 +40,31 @@ RadioText/RtpText support explicit fontScale or scrollText attributes.
 The optional technical status line and front-panel display mode remain
 controlled by DAB settings. Disable the automatic technical line if your
 skin provides its own ServiceInfo/DABTechnical widget.
+The bundled 400, 480 and 800 display layouts show the station logo or
+slideshow beside radio text when the corresponding front-display mode is
+selected. For custom layouts, messageWithPicture contains the text while
+an image is shown; message contains it when there is no image.
+
+LcdPicon uses a cached DAB station logo when its source is a DAB reference.
+With parent.ServiceEvent this is the highlighted station, not necessarily
+the playing station. If no logo is cached, ordinary LCD picon lookup and
+its default remain available. This is separate from the DAB slideshow.
+Channel lists use each DAB station's cached SPI logo when available and
+otherwise retain the configured channel-list picon lookup. New logos can
+appear as they arrive without changing the selected service.
+The Picon renderer also uses a cached logo for a highlighted DAB service,
+without requiring that service to be playing.
 
 Additional ServiceInfo converters for session.CurrentService:
-  DABCodec       - transmitted AAC-LC, HE-AAC, HE-AAC v2 or MPEG Layer II
-  DABSampleRate  - audio rate after SBR, e.g. "48 kHz" (value: Hz, -1 unknown)
-  DABChannelMode - translated Mono/Stereo/Joint stereo/Dual channel/Surround
-  DABStereo      - boolean for a stereo icon; text is the same channel mode
+  DABSource       - USB-SDR block or satellite orbital position
+  DABFrequency    - block frequency in MHz or satellite frequency and polarization
+  DABServiceName  - current station name from the DAB stream, independent of the bouquet
+  DABServiceCount - number of services in this ensemble (text and numeric value)
+  DABCodecShort   - compact codec for narrow labels (DABCodecMod is an alias)
+  DABCodec        - transmitted AAC-LC, HE-AAC, HE-AAC v2 or MPEG Layer II
+  DABSampleRate   - audio rate after SBR, e.g. "48 kHz" (value: Hz, -1 unknown)
+  DABChannelMode  - translated Mono/Stereo/Joint stereo/Dual channel/Surround
+  DABStereo       - boolean for a stereo icon with the channel mode as text
 Rate and mode stay empty until detected. PS reconstructs stereo from a mono
 AAC core; forcing PCM output does not change the displayed source format.
 DABStereo is false for mono, dual channel, surround and unknown formats.
@@ -50,7 +77,7 @@ Broadcast RASS, DVB radio and audio decoding are not changed by this skin.
 <skin>
 	<screen name="DabRdsDisplay" position="0,0" size="1280,720" resolution="1280,720" zPosition="-2" backgroundColor="#FF000000" flags="wfNoBorder">
 		<widget source="session.CurrentService" render="Label" position="60,25" size="1160,45" font="Regular;32" foregroundColor="#00ffffff" backgroundColor="#00121922" transparent="1" halign="center" noWrap="1">
-			<convert type="ServiceName">Name</convert>
+			<convert type="ServiceInfo">DABServiceName</convert>
 		</widget>
 		<widget name="DabImage" position="320,90" size="640,480" alphatest="blend" scaleFlags="centerScaled" />
 		<widget name="RadioText" position="60,590" size="1160,45" font="Regular;30" foregroundColor="#00ffffff" backgroundColor="#00121922" transparent="1" halign="center" valign="center" noWrap="1" />

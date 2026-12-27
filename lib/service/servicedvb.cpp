@@ -3,12 +3,10 @@
 #include <lib/base/modelinformation.h>
 #include <string>
 #include <memory>
+#include <utility>
 #include <lib/service/servicedvb.h>
 #include <lib/service/service.h>
 #include <lib/hbbtv/hbbtv.h>
-#include <lib/dvb/csasession.h>
-#include <lib/dvb/csaengine.h>
-#include <lib/service/servicedvbsoftdecoder.h>
 #include <lib/dvb/cahandler.h>
 #include <lib/base/estring.h>
 #include <lib/base/init_num.h>
@@ -16,6 +14,7 @@
 #include <lib/dvb/dvb.h>
 #include <lib/dvb/db.h>
 #include <lib/dvb/decoder.h>
+#include <lib/dvb/dmxcsastatus.h>
 #include <lib/dvb/warmstart.h>
 
 #include <lib/base/cfile.h>
@@ -42,8 +41,11 @@
 #include <sys/vfs.h>
 #include <linux/magic.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <sys/ioctl.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <stdlib.h>
 #include <chrono>
 #include <thread>
 #include <lib/dvb_ci/descrambler.h>
@@ -699,6 +701,7 @@ class eStaticServiceDVBPVRInformation: public iStaticServiceInformation
 	DECLARE_REF(eStaticServiceDVBPVRInformation);
 	eServiceReference m_ref;
 	eDVBMetaParser m_parser;
+	bool m_txt_read = false;
 	std::string m_txtdescription;
 public:
 	eStaticServiceDVBPVRInformation(const eServiceReference &ref);
@@ -718,8 +721,6 @@ eStaticServiceDVBPVRInformation::eStaticServiceDVBPVRInformation(const eServiceR
 {
 	m_ref = ref;
 	m_parser.parseFile(ref.path);
-	if (m_parser.m_description.empty())
-		m_txtdescription = m_parser.parseTxtFile(ref.path);
 }
 
 static bool looksLikeRecording(const std::string& n)
@@ -813,6 +814,7 @@ int eStaticServiceDVBPVRInformation::getInfo(const eServiceReference &ref, int w
 	switch (w)
 	{
 	case iServiceInformation::sDescription:
+	case iServiceInformation::sExtendedDescription:
 		return iServiceInformation::resIsString;
 	case iServiceInformation::sServiceref:
 		return iServiceInformation::resIsString;
@@ -835,9 +837,14 @@ std::string eStaticServiceDVBPVRInformation::getInfoString(const eServiceReferen
 	switch (w)
 	{
 	case iServiceInformation::sDescription:
-		if (m_parser.m_description.empty() && !m_txtdescription.empty())
-			return m_txtdescription;
 		return m_parser.m_description;
+	case iServiceInformation::sExtendedDescription:
+		if (!m_txt_read) // Looking for a missing file is slow in large directories on network shares.
+		{
+			m_txt_read = true;
+			m_txtdescription = m_parser.parseTxtFile(m_ref.path);
+		}
+		return m_txtdescription;
 	case iServiceInformation::sServiceref:
 		return m_parser.m_ref.toString();
 	case iServiceInformation::sTags:
@@ -877,7 +884,7 @@ RESULT eStaticServiceDVBPVRInformation::getEvent(const eServiceReference &ref, e
 			equivalentref.path.clear();
 			return eEPGCache::getInstance()->lookupEventTime(equivalentref, start_time, evt);
 		}
-		else
+		else if (ref.path.length() >= 2)
 		{
 			ePtr<eServiceEvent> event = new eServiceEvent;
 			std::string filename = ref.path;
@@ -1107,11 +1114,10 @@ RESULT eDVBServiceList::startQuery()
 
 	if (!m_parent.path.empty())
 	{
-		eDVBChannelQuery::compile(q, m_parent.path);
-		if (!q)
+		if (eDVBChannelQuery::compile(q, m_parent.path) || !q)
 		{
 			eDebug("[eDVBServiceList] compile query failed");
-			return err;
+			return -1;
 		}
 	}
 
@@ -1135,9 +1141,15 @@ RESULT eDVBServiceList::getContent(std::list<eServiceReference> &list, bool sort
 		list.push_back(ref);
 
 	if (sorted)
-		list.sort(iListableServiceCompare(this));
+		sort(list);
 
 	return 0;
+}
+
+void eDVBServiceList::sort(std::list<eServiceReference> &list)
+{
+	if (auto *query = dynamic_cast<eDVBDBQueryBase*>(static_cast<iDVBChannelListQuery*>(m_query)); !query || !query->sortByName(list))
+		list.sort(iListableServiceCompare(this));
 }
 
 //   The first argument of this function is a format string to specify the order and
@@ -1278,11 +1290,19 @@ RESULT eDVBServiceList::getNext(eServiceReference &ref)
 	if (!m_query)
 		return -1;
 
-	return m_query->getNextResult((eServiceReferenceDVB&)ref);
+	eServiceReferenceDVB dvbRef;
+	RESULT result = m_query->getNextResult(dvbRef);
+	if (!result)
+		ref = std::move(dvbRef);
+	else
+		ref.type = eServiceReference::idInvalid;
+	return result;
 }
 
 RESULT eDVBServiceList::startEdit(ePtr<iMutableServiceList> &res)
 {
+	res = 0;
+	m_edit_db = 0;
 	if (m_parent.flags & eServiceReference::canDescent) // bouquet
 	{
 		ePtr<iDVBChannelList> db;
@@ -1291,50 +1311,64 @@ RESULT eDVBServiceList::startEdit(ePtr<iMutableServiceList> &res)
 		if (eDVBResourceManager::getInstance(resm) || resm->getChannelList(db))
 			return -1;
 
-		if (db->getBouquet(m_parent, m_bouquet) != 0)
+		eBouquet *bouquet = nullptr;
+		if (db->getBouquet(m_parent, bouquet) != 0 || !bouquet)
 			return -1;
 
+		m_edit_db = db;
 		res = this;
 
 		return 0;
 	}
-	res = 0;
 	return -1;
+}
+
+eBouquet *eDVBServiceList::getEditBouquet()
+{
+	eBouquet *bouquet = nullptr;
+	if (m_edit_db && !m_edit_db->getBouquet(m_parent, bouquet))
+		return bouquet;
+	return nullptr;
 }
 
 RESULT eDVBServiceList::addService(eServiceReference &ref, eServiceReference before)
 {
-	if (!m_bouquet)
+	eBouquet *bouquet = getEditBouquet();
+	if (!bouquet)
 		return -1;
-	return m_bouquet->addService(ref, before);
+	return bouquet->addService(ref, before);
 }
 
 RESULT eDVBServiceList::removeService(eServiceReference &ref, bool renameBouquet)
 {
-	if (!m_bouquet)
+	eBouquet *bouquet = getEditBouquet();
+	if (!bouquet)
 		return -1;
-	return m_bouquet->removeService(ref, renameBouquet);
+	return bouquet->removeService(ref, renameBouquet);
 }
 
 RESULT eDVBServiceList::moveService(eServiceReference &ref, int pos)
 {
-	if (!m_bouquet)
+	eBouquet *bouquet = getEditBouquet();
+	if (!bouquet)
 		return -1;
-	return m_bouquet->moveService(ref, pos);
+	return bouquet->moveService(ref, pos);
 }
 
 RESULT eDVBServiceList::flushChanges()
 {
-	if (!m_bouquet)
+	eBouquet *bouquet = getEditBouquet();
+	if (!bouquet)
 		return -1;
-	return m_bouquet->flushChanges();
+	return bouquet->flushChanges();
 }
 
 RESULT eDVBServiceList::setListName(const std::string &name)
 {
-	if (!m_bouquet)
+	eBouquet *bouquet = getEditBouquet();
+	if (!bouquet)
 		return -1;
-	return m_bouquet->setListName(name);
+	return bouquet->setListName(name);
 }
 
 RESULT eServiceFactoryDVB::play(const eServiceReference &ref, ePtr<iPlayableService> &ptr)
@@ -1475,6 +1509,7 @@ eDVBServicePlay::eDVBServicePlay(const eServiceReference &ref, eDVBService *serv
 	m_timeshift_changed(0),
 	m_save_timeshift(0),
 	m_timeshift_fd(-1),
+	m_soft_descrambled(false),
 	m_skipmode(0),
 	m_fastforward(0),
 	m_slowmotion(0),
@@ -1497,6 +1532,11 @@ eDVBServicePlay::eDVBServicePlay(const eServiceReference &ref, eDVBService *serv
 #endif
 	if (connect_event)
 		CONNECT(m_service_handler.serviceEvent, eDVBServicePlay::serviceEvent);
+	if (eDMXCSAStatus *status = eDMXCSAStatus::getInstance())
+	{
+		status->activeChanged.connect(sigc::mem_fun(*this, &eDVBServicePlay::softDescramblingChanged));
+		status->event.connect(sigc::mem_fun(*this, &eDVBServicePlay::softDescramblingEvent));
+	}
 	CONNECT(m_service_handler_timeshift.serviceEvent, eDVBServicePlay::serviceEventTimeshift);
 	CONNECT(m_event_handler.m_eit_changed, eDVBServicePlay::gotNewEvent);
 	CONNECT(m_subtitle_sync_timer->timeout, eDVBServicePlay::checkSubtitleTiming);
@@ -1533,8 +1573,6 @@ eDVBServicePlay::~eDVBServicePlay()
 			meta.updateMeta(m_reference.path);
 		}
 	}
-
-	cleanupSoftwareDescrambling();
 
 	if (m_subtitle_widget) m_subtitle_widget->destroy();
 }
@@ -1744,71 +1782,8 @@ void eDVBServicePlay::serviceEvent(int event)
 		if (m_timeshift_enabled)
 			updateTimeshiftPids();
 
-		if (m_csa_session && !m_csa_session->isEcmAnalyzed())
-		{
-			eDVBServicePMTHandler::program program;
-			if (m_service_handler.getProgramInfo(program) == 0 && !program.caids.empty())
-			{
-				uint16_t ecm_pid = program.caids.front().capid;
-				uint16_t caid = program.caids.front().caid;
-				ePtr<iDVBDemux> demux;
-				if (m_service_handler.getDataDemux(demux) == 0 && demux)
-				{
-					eDebug("[eDVBServicePlay] Requesting ECM monitor: PID=%d, CAID=0x%04X", ecm_pid, caid);
-					m_csa_session->startECMMonitor(demux, ecm_pid, caid);
-					// Note: If CSA-ALT was cached, session is now active and onSessionActivated() has already been called!
-				}
-			}
-		}
-
-		// Note: m_soft_decoder exists speculatively, but only blocks updateDecoder when session is active
-		if (!m_timeshift_active && !(m_csa_session && m_csa_session->isActive()))
+		if (!m_timeshift_active)
 			updateDecoder();
-		else if (m_csa_session && m_csa_session->isActive())
-		{
-			eDebug("[eDVBServicePlay] Skipping updateDecoder() - software descrambling active");
-
-			// IMPORTANT: We still need to create teletext/subtitle parsers!
-			// They read UNENCRYPTED data directly from the frontend demux.
-			// Without this, enableSubtitles() will fail because m_teletext_parser is null.
-			if (!m_teletext_parser && m_decoder_index == 0)
-			{
-				eDVBServicePMTHandler::program program;
-				if (!m_service_handler.getProgramInfo(program))
-				{
-					ePtr<iDVBDemux> demux;
-					if (!m_service_handler.getDecodeDemux(demux) && demux)
-					{
-						eDebug("[eDVBServicePlay] Creating teletext/subtitle parsers for SoftCSA");
-						m_teletext_parser = new eDVBTeletextParser(demux);
-						m_teletext_parser->connectNewStream(sigc::mem_fun(*this, &eDVBServicePlay::newSubtitleStream), m_new_subtitle_stream_connection);
-						m_teletext_parser->connectNewPage(sigc::mem_fun(*this, &eDVBServicePlay::newSubtitlePage), m_new_subtitle_page_connection);
-						m_subtitle_parser = new eDVBSubtitleParser(demux);
-						m_subtitle_parser->connectNewPage(sigc::mem_fun(*this, &eDVBServicePlay::newDVBSubtitlePage), m_new_dvb_subtitle_page_connection);
-						m_teletext_parser->start(program.textPid);
-						eDebug("[eDVBServicePlay] Teletext parser started on PID %04x", program.textPid);
-					}
-				}
-			}
-			else if (m_teletext_parser && m_decoder_index == 0)
-			{
-				// same as in updateDecoder: the text pid may only show up in a later program info
-				eDVBServicePMTHandler::program program;
-				if (!m_service_handler.getProgramInfo(program) && program.textPid >= 0 && program.textPid != m_teletext_parser->getPid())
-				{
-					m_teletext_parser->start(program.textPid);
-					eDebug("[eDVBServicePlay] Teletext parser restarted on PID %04x", program.textPid);
-				}
-			}
-
-			// Late-start case: session is active but SoftDecoder may not be running yet
-			// This happens when we switched to a channel where CSA-ALT was already cached
-			if (m_soft_decoder && !m_soft_decoder->isRunning())
-			{
-				eDebug("[eDVBServicePlay] Cache-hit: triggering SoftDecoder handover now");
-				onSessionActivated(true);
-			}
-		}
 		if (m_first_program_info & 1 && m_is_pvr)
 		{
 			m_first_program_info &= ~1;
@@ -1844,12 +1819,28 @@ void eDVBServicePlay::resetRecoveryState() {
 	m_stream_corruption_detected = false;
 	m_recovery_phase = RecoveryPhase::Waiting;
 	m_recovery_check_position = 0;
+	m_timeshift_sync_playback_pts = -1;
+	m_timeshift_sync_live_pts = -1;
 	if (m_precise_recovery_timer->isActive())
 		m_precise_recovery_timer->stop();
 }
 
 bool eDVBServicePlay::getTimeshiftRecoveryDelay(pts_t &delay, pts_t &position)
 {
+	if (m_timeshift_sync_enabled)
+	{
+		pts_t live = 0;
+		if (!getTimeshiftSyncPosition(live, position))
+			return false;
+		// Preserve the decoder timestamp while paused, including on drivers
+		// which continue advancing getPTS() after pause().
+		if (m_timeshift_sync_playback_pts < 0)
+			m_timeshift_sync_playback_pts = position;
+		if (m_timeshift_sync_live_pts < 0)
+			m_timeshift_sync_live_pts = live;
+		delay = (live - position) & 0x1FFFFFFFFLL;
+		return true;
+	}
 	pts_t length = 0;
 	// Both values use the recording timeline. getCurrentPCR() returns a raw
 	// stream timestamp and must not be compared with a relative play position.
@@ -1857,6 +1848,64 @@ bool eDVBServicePlay::getTimeshiftRecoveryDelay(pts_t &delay, pts_t &position)
 		return false;
 	delay = length - position;
 	return true;
+}
+
+RESULT eDVBServicePlay::setTimeshiftSyncEnabled(bool enabled)
+{
+	if (enabled && !m_timeshift_enabled)
+		return -1;
+	if (m_timeshift_sync_enabled != enabled)
+	{
+		// Release only a pause owned by recovery, never a user pause.
+		if (m_stream_corruption_detected && m_precise_recovery_timer->isActive() && m_is_paused)
+			unpause();
+		resetRecoveryState();
+		m_timeshift_sync_enabled = enabled;
+		m_timeshift_sync_log_time = -1;
+		m_timeshift_sync_eof_count = 0;
+		eTrace("[TimeshiftSync] Stream-clock recovery enabled=%d, active=%d", enabled, m_timeshift_active);
+	}
+	return 0;
+}
+
+bool eDVBServicePlay::getTimeshiftSyncPosition(pts_t &live, pts_t &playback)
+{
+	if (!m_timeshift_active || !m_record || !m_decoder)
+		return false;
+	live = playback = -1;
+	// Despite its name, getCurrentPCR() returns the timing PID's latest PTS.
+	// Match video to video (or audio on radio), not a normalized seek position.
+	if (m_record->getCurrentPCR(live) || live < 0)
+		return false;
+	if (m_stream_corruption_detected && m_timeshift_sync_playback_pts >= 0)
+		playback = m_timeshift_sync_playback_pts;
+	else if (m_decoder->getPTS(m_have_video_pid ? 1 : 2, playback) || playback < 0)
+		return false;
+	live &= 0x1FFFFFFFFLL;
+	playback &= 0x1FFFFFFFFLL;
+	// Reject a decoder ahead of the input or an unrelated clock reset.
+	return ((live - playback) & 0x1FFFFFFFFLL) < 0x100000000LL;
+}
+
+RESULT eDVBServicePlay::getTimeshiftDelay(pts_t &delay)
+{
+	pts_t live = -1, playback = -1;
+	delay = 0;
+	const bool valid = getTimeshiftSyncPosition(live, playback);
+	if (valid)
+		delay = (live - playback) & 0x1FFFFFFFFLL;
+	// No extra decoder read or per-packet logging. These are the exact
+	// clock samples returned to the plugin, including failed measurements.
+	if (debugLvl >= lvlTrace)
+	{
+		struct timespec now;
+		if (!clock_gettime(CLOCK_MONOTONIC, &now) && (m_timeshift_sync_log_time < 0 || now.tv_sec - m_timeshift_sync_log_time >= 2))
+		{
+			m_timeshift_sync_log_time = now.tv_sec;
+			eTrace("[TimeshiftSync] live=%lld playback=%lld delay=%lld valid=%d enabled=%d paused=%d recovering=%d held=%lld eofCount=%u", live, playback, delay, valid, m_timeshift_sync_enabled, m_is_paused, m_stream_corruption_detected.load(), m_timeshift_sync_playback_pts, m_timeshift_sync_eof_count);
+		}
+	}
+	return valid ? 0 : -1;
 }
 
 void eDVBServicePlay::handleEofRecovery() {
@@ -1871,18 +1920,29 @@ void eDVBServicePlay::handleEofRecovery() {
 
 	eTrace("[PreciseRecovery] Corruption detected. Pausing playback, recording continues.");
 
-	m_delay_calculated = false;
-	m_original_timeshift_delay = 0;
+	// A second corruption indication can arrive before the decoder has
+	// crossed the first gap. Its temporary lag is not a new target delay.
+	const bool continuingRecovery = m_recovery_phase == RecoveryPhase::Playing && m_delay_calculated;
+	if (!continuingRecovery) {
+		m_delay_calculated = false;
+		m_original_timeshift_delay = 0;
+	}
 	m_recovery_phase = RecoveryPhase::Waiting;
 	m_recovery_check_position = 0;
+	m_timeshift_sync_playback_pts = -1;
+	m_timeshift_sync_live_pts = -1;
 	/* Take the delay fingerprint BEFORE pausing: pause() freezes the decoder
 	 * clock, and a getPlayPosition() taken after it would read a stale or
 	 * zero PTS, corrupting the fingerprint. */
 	pts_t position = 0;
-	if (m_record && getTimeshiftRecoveryDelay(m_original_timeshift_delay, position)) {
+	if (!continuingRecovery && m_record && getTimeshiftRecoveryDelay(m_original_timeshift_delay, position)) {
 		m_delay_calculated = true;
 		eTrace("[PreciseRecovery] Original delay fingerprint set: %lld PTS", m_original_timeshift_delay);
+		if (m_timeshift_sync_enabled)
+			eTrace("[TimeshiftSync] Recovery snapshot: live=%lld playback=%lld delay=%lld", m_timeshift_sync_live_pts, m_timeshift_sync_playback_pts, m_original_timeshift_delay);
 	}
+	else if (continuingRecovery)
+		eTrace("[PreciseRecovery] Further corruption before recovery completed; preserving target=%lld PTS", m_original_timeshift_delay);
 
 	if (m_decoder) {
 		m_decoder->pause();
@@ -1919,7 +1979,7 @@ void eDVBServicePlay::startPreciseRecoveryCheck() {
 		}
 	}
 
-	int recovery_delay_ms = eSimpleConfig::getInt("config.timeshift.recoveryBufferDelay", 300);
+	int recovery_delay_ms = m_timeshift_sync_enabled ? 0 : eSimpleConfig::getInt("config.timeshift.recoveryBufferDelay", 300);
 	const pts_t safety_buffer_pts = recovery_delay_ms * 90;
 
 	bool recovery_complete = false;
@@ -1932,9 +1992,17 @@ void eDVBServicePlay::startPreciseRecoveryCheck() {
 		}
 
 		pts_t final_target_delay = m_original_timeshift_delay + safety_buffer_pts;
+		if (m_timeshift_sync_enabled)
+		{
+			pts_t live = 0, playback = 0;
+			// A stale timestamp already satisfies the old delay at fault onset.
+			// Wait for incoming data before resuming, even without an extra reserve.
+			if (!getTimeshiftSyncPosition(live, playback) || live == m_timeshift_sync_live_pts)
+				return;
+		}
 
 #ifdef ENABLE_TIMESHIFT_HW_LATENCY_FIX
-		int hw_latency_ms = eSimpleConfig::getInt("config.timeshift.hwLatencyCorrection", 2000);
+		int hw_latency_ms = m_timeshift_sync_enabled ? 0 : eSimpleConfig::getInt("config.timeshift.hwLatencyCorrection", 2000);
 		if (hw_latency_ms < 0)
 			hw_latency_ms = 0;
 		if (hw_latency_ms > 5000)
@@ -1975,7 +2043,9 @@ void eDVBServicePlay::startPreciseRecoveryCheck() {
 	}
 
 	if (recovery_complete) {
-		const bool check_discontinuity = m_recovery_phase == RecoveryPhase::Waiting;
+		// External-audio synchronization has one recovery owner. Indexed-length
+		// jitter must not start a second pause after playback has resumed.
+		const bool check_discontinuity = !m_timeshift_sync_enabled && m_recovery_phase == RecoveryPhase::Waiting;
 		m_recovery_check_position = position + current_delay;
 		m_stream_corruption_detected = false;
 
@@ -2054,6 +2124,14 @@ void eDVBServicePlay::serviceEventTimeshift(int event) {
 			m_event((iPlayableService*)this, evSOF);
 		break;
 	case eDVBServicePMTHandler::eventEOF:
+		// A plugin-owned buffer may temporarily run out of decodable data.
+		// Keep recording and let its delay controller recover instead of
+		// silently discarding the requested delay by switching to live.
+		if (m_timeshift_sync_enabled && m_timeshift_active)
+		{
+			++m_timeshift_sync_eof_count;
+			break;
+		}
 		// Ignore EOF event if we are in the middle of a recovery process.
 		if (m_stream_corruption_detected || m_recovery_phase == RecoveryPhase::Playing)
 		{
@@ -2101,8 +2179,14 @@ RESULT eDVBServicePlay::start()
 	RESULT ret = 0;
 	eDVBServicePMTHandler::serviceType type = eDVBServicePMTHandler::livetv;
 
-	if(tryFallbackTuner(/*REF*/service, /*REF*/m_is_stream, m_is_pvr, /*simulate*/false))
+	/* [norhap] loop protection on the fallback tuner */
+	if (tryFallbackTuner(/*REF*/service, /*REF*/m_is_stream, m_is_pvr, /*simulate*/false))
+	{
 		eDebug("[eDVBServicePlay] ServicePlay: fallback tuner selected");
+		if (!onFallbackTunerSelected())
+			return -1;
+	}
+	/* [norhap] loop protection on the fallback tuner */
 
 		/* in pvr mode, we only want to use one demux. in tv mode, we're using
 		   two (one for decoding, one for data source), as we must be prepared
@@ -2123,7 +2207,9 @@ RESULT eDVBServicePlay::start()
 		type = eDVBServicePMTHandler::playback;
 	}
 	else
+	{
 		m_event(this, evStart);
+	}
 
 	if (m_is_stream)
 	{
@@ -2159,11 +2245,6 @@ RESULT eDVBServicePlay::start()
 			m_event_handler.inject(empty, 1);
 		}
 		m_event(this, evStart);
-	}
-	else if (!m_is_stream && scrambled)
-	{
-		// Setup speculative software descrambling for encrypted Live-TV
-		setupSpeculativeDescrambling();
 	}
 	return ret;
 }
@@ -2209,13 +2290,29 @@ RESULT eDVBServicePlay::stop()
 
 	stopTimeshift(); /* in case time shift was enabled, remove buffer etc. */
 
-	cleanupSoftwareDescrambling();
+	// A stopped service can outlive its demux. Release the subtitle readers
+	// before the demux is reused, without clearing the cached track selection.
+	m_subtitle_sync_timer->stop();
+	m_new_dvb_subtitle_page_connection = 0;
+	m_new_subtitle_stream_connection = 0;
+	m_new_subtitle_page_connection = 0;
+	m_subtitle_parser = 0;
+	m_teletext_parser = 0;
+	m_dvb_subtitle_pages.clear();
+	m_subtitle_pages.clear();
 
 	m_service_handler_timeshift.free();
 	m_service_handler.free();
 
 	m_nownext_timer->stop();
 	m_event((iPlayableService*)this, evStopped);
+
+	// Whoever still holds this service must not keep its picture on the screen (and its
+	// decoder busy) while the next one plays.
+	m_video_event_connection = 0;
+	if (m_cue)
+		m_cue->setDecodingDemux(0, 0);
+	m_decoder = 0;
 	return 0;
 }
 
@@ -2229,6 +2326,10 @@ RESULT eDVBServicePlay::setTarget(int target, bool noaudio)
 			if (m_decoder && !m_noaudio)
 			{
 				m_noaudio = true;
+#ifdef GTX_DVB_AV
+				/* the display runs on the PCR: without it the picture stops while a plugin plays its own sound */
+				if (!m_have_video_pid)
+#endif
 				m_decoder->setSyncPCR(-1);
 				m_decoder->setAudioPID(-1, -1);
 				m_decoder->set();
@@ -2283,14 +2384,6 @@ RESULT eDVBServicePlay::setSlowMotion(int ratio)
 	ASSERT(ratio); /* The API changed: instead of calling setSlowMotion(0), call play! */
 	eDebug("[eDVBServicePlay] setSlowMotion %d", ratio);
 	setFastForward_internal(0);
-	// Check SoftDecoder first (only if session is active AND not in timeshift playback)
-	if (m_soft_decoder && m_csa_session && m_csa_session->isActive() && !m_timeshift_active)
-	{
-		ret = m_soft_decoder->setSlowMotion(ratio);
-		if (!ret)
-			m_slowmotion = ratio;
-		return ret;
-	}
 	if (m_decoder)
 	{
 		ret = m_decoder->setSlowMotion(ratio);
@@ -2318,6 +2411,13 @@ RESULT eDVBServicePlay::setFastForward_internal(int ratio, bool final_seek)
 	{
 		skipmode = ratio;
 		ffratio = 1;
+#ifdef GTX_DVB_AV
+	/* the frame input has no fast forward of its own */
+	} else if (ratio > 1)
+	{
+		skipmode = ratio;
+		ffratio = 1;
+#endif
 	} else if (ratio > 0)
 	{
 		skipmode = 0;
@@ -2360,13 +2460,15 @@ RESULT eDVBServicePlay::setFastForward_internal(int ratio, bool final_seek)
 		if (m_cue)
 		{
 			long long _skipmode = skipmode;
-			if (!m_timeshift_active && (m_current_video_pid_type == eDVBServicePMTHandler::videoStream::vtH265_HEVC))
+#ifndef GTX_DVB_AV /* the pictures are timed by their PTS there */
+			if ((m_current_video_pid_type == eDVBServicePMTHandler::videoStream::vtH265_HEVC))
 			{
 				if (ratio < 0)
 					_skipmode = skipmode * 3;
 				else
 					_skipmode = skipmode * 4;
 			}
+#endif
 			m_cue->setSkipmode(_skipmode * 90000); /* convert to 90000 per second */
 		}
 	}
@@ -2391,17 +2493,7 @@ RESULT eDVBServicePlay::setFastForward_internal(int ratio, bool final_seek)
 
 	m_fastforward = ffratio;
 
-	// Check SoftDecoder first (only if session is active AND not in timeshift playback)
-	if (m_soft_decoder && m_csa_session && m_csa_session->isActive() && !m_timeshift_active)
-	{
-		if (ffratio == 0)
-			; /* return play() is done in caller */
-		else if (ffratio != 1)
-			ret = m_soft_decoder->setFastForward(ffratio);
-		else
-			ret = m_soft_decoder->setTrickmode();
-	}
-	else if (m_decoder)
+	if (m_decoder)
 	{
 		if (ffratio == 0)
 			; /* return m_decoder->play(); is done in caller*/
@@ -2448,25 +2540,19 @@ RESULT eDVBServicePlay::getLength(pts_t &len)
 RESULT eDVBServicePlay::pause()
 {
 	eDebug("[eDVBServicePlay] pause");
+	if (m_timeshift_sync_enabled && m_stream_corruption_detected)
+		resetRecoveryState();
 	setFastForward_internal(0, m_slowmotion || m_fastforward > 1 || m_skipmode != 0);
-	// Check SoftDecoder first (only if session is active AND not in timeshift playback)
-	// During timeshift playback, we use the normal decoder for the timeshift file
-	if (m_soft_decoder && m_csa_session && m_csa_session->isActive() && !m_timeshift_active)
-	{
-		m_pause_position = -1;
-		m_slowmotion = 0;
-		m_is_paused = 1;
-#ifdef DREAMNEXTGEN
-		m_soft_decoder->setUserPauseActive(true);
-#endif
-		return m_soft_decoder->pause();
-	}
 	if (m_decoder)
 	{
 		m_pause_position = -1;
 		m_slowmotion = 0;
 		m_is_paused = 1;
-#ifdef DREAMNEXTGEN
+#ifdef GTX_DVB_AV
+		if (m_cue && (m_is_pvr || m_timeshift_active))
+			m_cue->setFilePaused(true);
+#endif
+#if defined(DREAMNEXTGEN) || defined(GTX_DVB_AV)
 		m_decoder->setUserPauseActive(true);
 #endif
 		return m_decoder->pause();
@@ -2478,23 +2564,6 @@ RESULT eDVBServicePlay::unpause()
 {
 	eDebug("[eDVBServicePlay] unpause");
 	setFastForward_internal(0, m_slowmotion || m_fastforward > 1 || m_skipmode != 0);
-	// Check SoftDecoder first (only if session is active AND not in timeshift playback)
-	// During timeshift playback, we use the normal decoder for the timeshift file
-	if (m_soft_decoder && m_csa_session && m_csa_session->isActive() && !m_timeshift_active)
-	{
-		m_slowmotion = 0;
-		m_is_paused = 0;
-		if (m_stream_corruption_detected || m_recovery_phase == RecoveryPhase::Playing)
-		{
-			eTrace("[PreciseRecovery] User resumed playback. Resetting recovery state.");
-			resetRecoveryState();
-		}
-		RESULT r = m_soft_decoder->play();
-#ifdef DREAMNEXTGEN
-		m_soft_decoder->setUserPauseActive(false);
-#endif
-		return r;
-	}
 	if (m_decoder)
 	{
 		m_slowmotion = 0;
@@ -2509,6 +2578,11 @@ RESULT eDVBServicePlay::unpause()
             resetRecoveryState();
         }
 
+#ifdef GTX_DVB_AV
+		m_decoder->setUserPauseActive(false);
+		if (m_cue && m_cue->filePaused)
+			m_cue->setFilePaused(false);
+#endif
 		RESULT r = m_decoder->play();
 #ifdef DREAMNEXTGEN
 		m_decoder->setUserPauseActive(false);
@@ -2608,18 +2682,7 @@ RESULT eDVBServicePlay::getPlayPosition(pts_t &pos)
 
 	/* if there is a decoder, use audio or video PTS */
 
-	// Case 1: SoftDecoder active (for live descrambling, NOT during timeshift playback)
-	if (m_soft_decoder && m_csa_session && m_csa_session->isActive() && !m_timeshift_active) {
-		if (m_noaudio && m_have_video_pid)
-			r = m_soft_decoder->getPTS(1, pos); // Video PTS
-		else
-			r = m_soft_decoder->getPTS(0, pos); // Auto
-
-		if (r)
-			return r;
-	}
-	// Case 2: Normal hardware decoder
-	else if (m_decoder) {
+	if (m_decoder) {
 		bool use_video_pts = (m_noaudio && m_have_video_pid);
 #ifdef DREAMNEXTGEN
 		/* HW FF (2/4/8x): audio stopped, use video PTS so UI progresses.
@@ -2637,9 +2700,7 @@ RESULT eDVBServicePlay::getPlayPosition(pts_t &pos)
 	}
 
 	/* fixup */
-	ePtr<iTSMPEGDecoder> decoder = (m_soft_decoder && m_csa_session && m_csa_session->isActive() && !m_timeshift_active) ? m_soft_decoder->getDecoder() : m_decoder;
-
-	return pvr_channel->getCurrentPosition(m_decode_demux, pos, decoder);
+	return pvr_channel->getCurrentPosition(m_decode_demux, pos, m_decoder);
 }
 
 RESULT eDVBServicePlay::setTrickmode(int trick)
@@ -2837,27 +2898,21 @@ int eDVBServicePlay::getInfo(int w)
 	switch (w)
 	{
 	case sVideoHeight:
-		if (m_soft_decoder && m_csa_session && m_csa_session->isActive()) return m_soft_decoder->getVideoHeight();
 		if (m_decoder) return m_decoder->getVideoHeight();
 		break;
 	case sVideoWidth:
-		if (m_soft_decoder && m_csa_session && m_csa_session->isActive()) return m_soft_decoder->getVideoWidth();
 		if (m_decoder) return m_decoder->getVideoWidth();
 		break;
 	case sFrameRate:
-		if (m_soft_decoder && m_csa_session && m_csa_session->isActive()) return m_soft_decoder->getVideoFrameRate();
 		if (m_decoder) return m_decoder->getVideoFrameRate();
 		break;
 	case sProgressive:
-		if (m_soft_decoder && m_csa_session && m_csa_session->isActive()) return m_soft_decoder->getVideoProgressive();
 		if (m_decoder) return m_decoder->getVideoProgressive();
 		break;
 	case sAspect:
 	{
 		int aspect = -1;
-		if (m_soft_decoder && m_csa_session && m_csa_session->isActive())
-			aspect = m_soft_decoder->getVideoAspect();
-		else if (m_decoder)
+		if (m_decoder)
 			aspect = m_decoder->getVideoAspect();
 		if (aspect == -1 && no_program_info)
 			break;
@@ -2903,7 +2958,6 @@ int eDVBServicePlay::getInfo(int w)
 		break;
 	}
 	case sGamma:
-		if (m_soft_decoder && m_csa_session && m_csa_session->isActive()) return m_soft_decoder->getVideoGamma();
 		if (m_decoder) return m_decoder->getVideoGamma();
 		break;
 	case sIsCrypted:
@@ -2911,7 +2965,7 @@ int eDVBServicePlay::getInfo(int w)
 			return false;
 		return program.isCrypted();
 	case sIsSoftCSA:
-		return (m_csa_session && m_csa_session->isActive());
+		return isSoftDescrambled();
 	case sIsDedicated3D:
 		if (m_dvb_service)
 			return m_dvb_service->isDedicated3D();
@@ -3034,20 +3088,7 @@ std::string eDVBServicePlay::getInfoString(int w)
 	case sVideoInfo:
 	{
 		std::string videoInfo;
-		if (m_soft_decoder && m_csa_session && m_csa_session->isActive())
-		{
-			char buff[100];
-			snprintf(buff, sizeof(buff), "%d|%d|%d|%d|%d|%d",
-					m_soft_decoder->getVideoWidth(),
-					m_soft_decoder->getVideoHeight(),
-					m_soft_decoder->getVideoFrameRate(),
-					m_soft_decoder->getVideoProgressive(),
-					m_soft_decoder->getVideoAspect(),
-					m_soft_decoder->getVideoGamma()
-				 );
-			videoInfo = buff;
-		}
-		else if (m_decoder)
+		if (m_decoder)
 		{
 			char buff[100];
 			snprintf(buff, sizeof(buff), "%d|%d|%d|%d|%d|%d",
@@ -3121,34 +3162,6 @@ RESULT eDVBServicePlay::selectTrack(unsigned int i)
 	if (m_noaudio)
 		return -1;
 
-	// When SoftDecoder is active, delegate audio track selection to it
-	if (m_soft_decoder && m_soft_decoder->isRunning())
-	{
-		eDebug("[eDVBServicePlay] selectTrack(%d): delegating to SoftDecoder", i);
-
-		eDVBServicePMTHandler::program program;
-		eDVBServicePMTHandler &h = m_timeshift_active ? m_service_handler_timeshift : m_service_handler;
-		if (h.getProgramInfo(program))
-			return -1;
-
-		if (i >= program.audioStreams.size())
-			return -2;
-
-		int apid = program.audioStreams[i].pid;
-		int apidtype = program.audioStreams[i].type;
-
-		// Update m_current_audio_pid so getCurrentTrack() returns the correct value
-		m_current_audio_pid = apid;
-		eDebug("[eDVBServicePlay] selectTrack: updated m_current_audio_pid to %04x", m_current_audio_pid);
-
-		// Store audio PID in service cache for persistence across channel changes
-		updateAudioCache(apid, apidtype);
-
-		h.resetCachedProgram();
-
-		return m_soft_decoder->selectAudioTrack(i);
-	}
-
 	int ret = selectAudioStream(i);
 	if (ret < 0)
 		return ret;
@@ -3163,6 +3176,9 @@ RESULT eDVBServicePlay::selectTrack(unsigned int i)
 	if (m_decoder->set())
 		return -5;
 
+#ifdef GTX_DVB_AV
+	m_event((iPlayableService*)this, evUpdatedInfo);
+#endif
 	return ret;
 }
 
@@ -3339,8 +3355,6 @@ void eDVBServicePlay::updateAudioCache(int apid, int apidtype)
 
 int eDVBServicePlay::getCurrentChannel()
 {
-	if (m_soft_decoder && m_csa_session && m_csa_session->isActive())
-		return m_soft_decoder->getAudioChannel();
 	return m_decoder ? m_decoder->getAudioChannel() : STEREO;
 }
 
@@ -3350,9 +3364,7 @@ RESULT eDVBServicePlay::selectChannel(int i)
 		i = -1;  // Stereo
 	if (m_dvb_service)
 		m_dvb_service->setCacheEntry(eDVBService::cACHANNEL, i);
-	if (m_soft_decoder && m_csa_session && m_csa_session->isActive())
-		m_soft_decoder->setAudioChannel(i);
-	else if (m_decoder)
+	if (m_decoder)
 		m_decoder->setAudioChannel(i);
 	return 0;
 }
@@ -3598,6 +3610,38 @@ RESULT eDVBServicePlay::getSubservice(eServiceReference &sub, unsigned int n)
 	return -1;
 }
 
+static bool isTimeshiftDisk(dev_t device)
+{
+	// Resolve the actual device: mmcblk names include both SD cards and eMMC.
+	const std::string devicePath = "/sys/dev/block/" + std::to_string(major(device)) + ":" + std::to_string(minor(device));
+	char resolved[PATH_MAX];
+	if (!realpath(devicePath.c_str(), resolved))
+		return false;
+	std::string path(resolved);
+	while (path.compare(0, 13, "/sys/devices/") == 0)
+	{
+		char target[PATH_MAX];
+		const ssize_t length = readlink((path + "/subsystem").c_str(), target, sizeof(target) - 1);
+		if (length >= 0)
+		{
+			target[length] = '\0';
+			const std::string link(target);
+			const std::string subsystem = link.substr(link.find_last_of('/') + 1);
+			if (subsystem == "mmc")
+			{
+				std::ifstream typeFile(path + "/type");
+				std::string type;
+				typeFile >> type;
+				return type == "SD" || type == "SDcombo";
+			}
+			if (subsystem == "usb" || subsystem == "ata_port" || subsystem == "ide" || subsystem == "nvme")
+				return true;
+		}
+		path.resize(path.find_last_of('/'));
+	}
+	return false;
+}
+
 RESULT eDVBServicePlay::startTimeshift()
 {
 	ePtr<iDVBDemux> demux;
@@ -3612,8 +3656,7 @@ RESULT eDVBServicePlay::startTimeshift()
 	if (m_service_handler.getDataDemux(demux))
 		return -2;
 
-	// Always create a recorder - use eDVBRecordScrambledThread which supports optional descrambling
-	demux->createTSRecorder(m_record, 188, false);  // false = use ScrambledThread
+	demux->createTSRecorder(m_record, 188, false);  // false = recording (not streaming)
 	if (!m_record)
 		return -3;
 
@@ -3667,7 +3710,8 @@ RESULT eDVBServicePlay::startTimeshift()
 		_timeshiftInode = fileStatus.st_ino;
 	}
 	if (!haveIdentity || !S_ISREG(fileStatus.st_mode) || fstatfs(m_timeshift_fd, &fs) < 0 || stat("/", &rootStatus) < 0
-		|| fileStatus.st_dev == rootStatus.st_dev || fs.f_type == TMPFS_MAGIC || fs.f_type == RAMFS_MAGIC)
+		|| fs.f_type == TMPFS_MAGIC || fs.f_type == RAMFS_MAGIC
+		|| (fileStatus.st_dev == rootStatus.st_dev && !isTimeshiftDisk(fileStatus.st_dev)))
 	{
 		eWarning("[eDVBServicePlay] refusing unavailable or memory-backed time shift storage");
 		close(m_timeshift_fd);
@@ -3697,38 +3741,12 @@ RESULT eDVBServicePlay::startTimeshift()
 	m_record->enableAccessPoints(false); // no need for AP information during shift
 	m_record->connectEvent(sigc::mem_fun(*this, &eDVBServicePlay::recordEvent), m_con_record_event);
 
-	// If software descrambling is active, create a SEPARATE CSA session for timeshift
-	if (m_csa_session && m_csa_session->isActive())
-	{
-		eDebug("[eDVBServicePlay] Creating CSA session for timeshift");
-
-		// Create independent session for timeshift
-		eServiceReferenceDVB ref = (eServiceReferenceDVB&)m_reference;
-		m_timeshift_csa_session = new eDVBCSASession(ref);
-		if (m_timeshift_csa_session && m_timeshift_csa_session->init())
-		{
-			// Copy ecm_mode from live session and activate immediately
-			// No need for ECM monitor - live session already did the analysis
-			m_timeshift_csa_session->forceActivate();
-
-			eDebug("[eDVBServicePlay] Attaching timeshift CSA session to recorder");
-			m_record->setDescrambler(static_cast<iServiceScrambled*>(m_timeshift_csa_session.operator->()));
-		}
-		else
-		{
-			eWarning("[eDVBServicePlay] Failed to create timeshift CSA session");
-			m_timeshift_csa_session = nullptr;
-		}
-	}
-
 	m_timeshift_enabled = 1;
 
 	updateTimeshiftPids(true);
 	if (m_record->start())
 	{
 		eWarning("[eDVBServicePlay] unable to start time shift recorder");
-		m_record->setDescrambler(nullptr);
-		m_timeshift_csa_session = nullptr;
 		m_record = 0;
 		m_timeshift_enabled = 0;
 		if (m_timeshift_fd >= 0)
@@ -3785,24 +3803,11 @@ RESULT eDVBServicePlay::stopTimeshift(bool swToLive)
 
 	// Reset the recovery system state for the next timeshift session.
 	resetRecoveryState();
+	m_timeshift_sync_enabled = false;
 
-	// IMPORTANT: Stop the timeshift recorder BEFORE switching to live!
-	// Otherwise the SoftDecoder starts and allocates resources, then the old
-	// recorder stop() removes PID filters from the same demux, killing the new thread.
 	if (m_record)
 	{
-		// Stop the recorder thread FIRST to prevent race condition:
-		// The thread accesses m_serviceDescrambler without synchronization,
-		// so we must ensure it's not running before we release the CSA session.
 		result = m_record->stop();
-
-		// Now safe to detach and cleanup timeshift's CSA session
-		if (m_timeshift_csa_session)
-		{
-			eDebug("[eDVBServicePlay] Detaching and destroying timeshift CSA session");
-			m_record->setDescrambler(nullptr);
-			m_timeshift_csa_session = nullptr;
-		}
 		m_record = 0;
 	}
 
@@ -3816,7 +3821,12 @@ RESULT eDVBServicePlay::stopTimeshift(bool swToLive)
 	}
 	// A close failure also requires live playback before leases are released.
 	if (swToLive || result)
+	{
 		switchToLive();
+		// A full stop may remove this directory asynchronously. A new session
+		// must use its own directory instead of reusing the pending cleanup path.
+		m_timeshift_directory.clear();
+	}
 
 	ofstream fileout;
 	fileout.open("/proc/stb/lcd/symbol_timeshift");
@@ -3931,25 +3941,7 @@ bool eDVBServicePlay::startTapToFD(int fd, const std::vector<int> &pids, int pac
 	if (m_service_handler.getDataDemux(demux))
 		return(false);
 
-	// Check if channel is encrypted - need ScrambledThread for descrambling support
-	eDVBServicePMTHandler::program program;
-	bool is_encrypted = false;
-	if (!m_service_handler.getProgramInfo(program))
-	{
-		is_encrypted = program.isCrypted();
-	}
-
-	if (is_encrypted)
-	{
-		eDebug("[eServiceTap] Encrypted channel - using ScrambledThread for descrambling support");
-		// streaming=false to get eDVBRecordScrambledThread (supports setDescrambler)
-		demux->createTSRecorder(m_tap_recorder, packetsize, false);
-	}
-	else
-	{
-		// FTA channel - can use StreamThread (slightly more efficient)
-		demux->createTSRecorder(m_tap_recorder, packetsize, true);
-	}
+	demux->createTSRecorder(m_tap_recorder, packetsize, true);
 
 	if(m_tap_recorder == nullptr)
 	{
@@ -3959,13 +3951,6 @@ bool eDVBServicePlay::startTapToFD(int fd, const std::vector<int> &pids, int pac
 
 	m_tap_recorder->setTargetFD(fd);
 	m_tap_recorder->enableAccessPoints(false);
-
-	// Attach CSA session if available (speculative descrambler)
-	if (m_csa_session && is_encrypted)
-	{
-		m_tap_recorder->setDescrambler(static_cast<iServiceScrambled*>(m_csa_session.operator->()));
-		eDebug("[eServiceTap] CSA session attached to tap recorder (active=%d)", m_csa_session->isActive());
-	}
 
 	for(auto i : pids)
 		m_tap_recorder->addPID(i);
@@ -3979,9 +3964,7 @@ void eDVBServicePlay::stopTapToFD()
 {
 	if(m_tap_recorder != nullptr)
 	{
-		// Stop thread FIRST to prevent race condition with m_serviceDescrambler access
 		m_tap_recorder->stop();
-		m_tap_recorder->setDescrambler(nullptr);
 		m_tap_recorder = nullptr;
 	}
 }
@@ -4027,8 +4010,20 @@ void eDVBServicePlay::setCutList(ePyObject list)
 			eDebug("[eDVBServicePlay] cutlist entries need to be (pts, type)-tuples (%d %d)", PyLong_Check(ppts), PyLong_Check(ptype));
 			continue;
 		}
-		pts_t pts = PyLong_AsLongLong(ppts);
-		int type = PyLong_AsLong(ptype);
+		int overflow;
+		pts_t pts = PyLong_AsLongLongAndOverflow(ppts, &overflow);
+		if (overflow)
+		{
+			eWarning("[eDVBServicePlay] ignoring cutlist entry %d with an invalid position", i);
+			continue;
+		}
+		long typeValue = PyLong_AsLongAndOverflow(ptype, &overflow);
+		if (overflow || typeValue < 0 || typeValue >= 256)
+		{
+			eWarning("[eDVBServicePlay] ignoring cutlist entry %d with an invalid type", i);
+			continue;
+		}
+		int type = static_cast<int>(typeValue);
 		m_cue_entries.insert(cueEntry(pts, type));
 		eDebug("[eDVBServicePlay] adding %08llx, %d", pts, type);
 	}
@@ -4183,18 +4178,7 @@ void eDVBServicePlay::switchToLive()
 	/* free the time shift service handler, we need the resources */
 	m_service_handler_timeshift.free();
 
-	// If we have a CSA session that is active (algo=3), restart the SoftDecoder
-	// It was stopped in switchToTimeshift() to free decoder resources
-	if (m_soft_decoder && m_csa_session && m_csa_session->isActive() && !m_soft_decoder->isRunning())
-	{
-		eDebug("[eDVBServicePlay] Restarting SoftDecoder after timeshift");
-		m_soft_decoder->start();
-		// Don't call updateDecoder - SoftDecoder handles its own decoder
-	}
-	else
-	{
-		updateDecoder(true);
-	}
+	updateDecoder(true);
 }
 
 void eDVBServicePlay::resetTimeshift(int start)
@@ -4256,16 +4240,6 @@ void eDVBServicePlay::switchToTimeshift()
 	if (m_timeshift_active)
 		return;
 
-	// When SoftDecoder is active (algo=3), we need to stop it to free the decoder
-	// The timeshift file already contains descrambled data from m_record
-	// We'll restart SoftDecoder when returning to live
-	if (m_soft_decoder && m_csa_session && m_csa_session->isActive() && m_soft_decoder->isRunning())
-	{
-		eDebug("[eDVBServicePlay] switchToTimeshift: Stopping SoftDecoder to free decoder for timeshift playback");
-		m_soft_decoder->stop();
-		eDebug("[eDVBServicePlay] SoftDecoder stopped");
-	}
-
 	resetTimeshift(1);
 
 	eServiceReferenceDVB r = (eServiceReferenceDVB&)m_reference;
@@ -4306,7 +4280,7 @@ void eDVBServicePlay::refreshCIDecoder()
 	// Recheck after the routing settles: a zap or entry into timeshift playback
 	// during the grace period must not restart a different decoder.
 	if (!m_is_primary || m_decoder_index != 0 || m_is_pvr || m_is_stream
-		|| m_timeshift_active || (m_is_paused && !m_stream_corruption_detected) || !m_decoder || m_soft_decoder
+		|| m_timeshift_active || (m_is_paused && !m_stream_corruption_detected) || !m_decoder
 		|| m_service_handler.isCiConnected())
 		return;
 	eUsePtr<iDVBChannel> channel;
@@ -4455,7 +4429,7 @@ void eDVBServicePlay::updateDecoder(bool sendSeekableStateChanged)
 			selectAudioStream();
 		}
 
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN) || defined(GTX_DVB_AV)
 		/* Kernel AV-sync needs the real PCR-PID for DMX_GET_STC. 0x1FFF
 		 * works in steady state but breaks anchor convergence after seek. */
 		m_decoder->setSyncPCR(pcrpid);
@@ -4676,6 +4650,9 @@ void eDVBServicePlay::cutlistToCuesheet()
 
 RESULT eDVBServicePlay::enableSubtitles(iSubtitleUser *user, SubtitleTrack &track)
 {
+	if (!m_subtitle_parser && !m_teletext_parser)
+		return -1;
+
 	if (m_subtitle_widget)
 		disableSubtitles();
 
@@ -4908,20 +4885,16 @@ void eDVBServicePlay::newSubtitlePage(const eDVBTeletextSubtitlePage &page)
 	if (m_subtitle_widget)
 	{
 		pts_t pts = 0;
-		// Use SoftDecoder for PTS if active, otherwise use regular decoder
-		if (m_soft_decoder && m_csa_session && m_csa_session->isActive() && !m_timeshift_active)
-			m_soft_decoder->getPTS(0, pts);
-		else if (m_decoder)
+		if (m_decoder)
 			m_decoder->getPTS(0, pts);
 
 		eDVBTeletextSubtitlePage tmppage = page;
 		pts_t diff = tmppage.m_pts - pts;
 
-		// No usable timing (PES without PTS, or an absurd diff): show now instead of dropping the page.
+		// Use the decoder clock as the base for pages without a usable PTS.
 		if (diff <= 0 || diff >= (MAX_SUBTITLE_LIFESPAN * 90000))
 			tmppage.m_pts = pts;
 
-		tmppage.m_pts += (m_is_pvr || m_timeshift_enabled) ? 0 : eSubtitleSettings::subtitle_bad_timing_delay;
 		m_subtitle_pages.push_back(tmppage);
 		m_subtitle_pages.sort(compare_pts);
 
@@ -4939,12 +4912,7 @@ void eDVBServicePlay::checkSubtitleTiming()
 	{
 		return;
 	}
-	// Use SoftDecoder for PTS if active, otherwise use regular decoder
-	if (m_soft_decoder && m_csa_session && m_csa_session->isActive() && !m_timeshift_active)
-	{
-		m_soft_decoder->getPTS(0, pos);
-	}
-	else if (m_decoder)
+	if (m_decoder)
 	{
 		m_decoder->getPTS(0, pos);
 	}
@@ -4970,10 +4938,11 @@ void eDVBServicePlay::checkSubtitleTiming()
 		else
 			return;
 
-		int diff = show_time - pos;
-		// eDebug("[eDVBServicePlay] checkSubtitleTiming show %d page.pts=%lld pts=%lld diff=%d", type, show_time, pos, diff);
+		// Keep the manual teletext delay out of the PTS sanity check. DVB pages are already adjusted.
+		const pts_t diff = show_time - pos;
+		const pts_t wait = diff + (type == TELETEXT ? eSubtitleSettings::subtitle_bad_timing_delay : 0);
 
-		if (diff < 20 * 90 || diff > MAX_SUBTITLE_LIFESPAN * 90000)
+		if (wait < 20 * 90 || diff > MAX_SUBTITLE_LIFESPAN * 90000)
 		{
 			if (type == TELETEXT)
 			{
@@ -4987,7 +4956,7 @@ void eDVBServicePlay::checkSubtitleTiming()
 			}
 		} else
 		{
-			m_subtitle_sync_timer->start(diff / 90, 1);
+			m_subtitle_sync_timer->start(wait / 90, 1);
 			break;
 		}
 	}
@@ -4998,10 +4967,7 @@ void eDVBServicePlay::newDVBSubtitlePage(const eDVBSubtitlePage &p)
 	if (m_subtitle_widget)
 	{
 		pts_t pos = 0;
-		// Use SoftDecoder for PTS if active, otherwise use regular decoder
-		if (m_soft_decoder && m_csa_session && m_csa_session->isActive() && !m_timeshift_active)
-			m_soft_decoder->getPTS(0, pos);
-		else if (m_decoder)
+		if (m_decoder)
 			m_decoder->getPTS(0, pos);
 		if ( pos-p.m_show_time > SUBT_TXT_ABNORMAL_PTS_DIFFS && (m_is_pvr || m_timeshift_enabled))
 			// Where subtitles are delivered out of sync with video, only treat subtitles in the past as having bad timing.
@@ -5036,8 +5002,6 @@ int eDVBServicePlay::getAC3Delay()
 {
 	if (m_dvb_service)
 		return m_dvb_service->getCacheEntry(eDVBService::cAC3DELAY);
-	else if (m_soft_decoder && m_csa_session && m_csa_session->isActive())
-		return m_soft_decoder->getAC3Delay();
 	else if (m_decoder)
 		return m_decoder->getAC3Delay();
 	else
@@ -5048,8 +5012,6 @@ int eDVBServicePlay::getPCMDelay()
 {
 	if (m_dvb_service)
 		return m_dvb_service->getCacheEntry(eDVBService::cPCMDELAY);
-	else if (m_soft_decoder && m_csa_session && m_csa_session->isActive())
-		return m_soft_decoder->getPCMDelay();
 	else if (m_decoder)
 		return m_decoder->getPCMDelay();
 	else
@@ -5061,12 +5023,7 @@ void eDVBServicePlay::setAC3Delay(int delay)
 	if (m_dvb_service)
 		m_dvb_service->setCacheEntry(eDVBService::cAC3DELAY, delay ? delay : -1);
 	int generalAC3delay = eSimpleConfig::getInt("config.av.generalAC3delay");
-	if (m_soft_decoder && m_csa_session && m_csa_session->isActive())
-	{
-		m_soft_decoder->setAC3Delay(delay + generalAC3delay);
-		eDebug("[eDVBServicePlay] Setting audio delay: setAC3Delay (SoftDecoder), %d + %d", delay, generalAC3delay);
-	}
-	else if (m_decoder)
+	if (m_decoder)
 	{
 		m_decoder->setAC3Delay(delay + generalAC3delay);
 		eDebug("[eDVBServicePlay] Setting audio delay: setAC3Delay, %d + %d", delay, generalAC3delay);
@@ -5078,15 +5035,59 @@ void eDVBServicePlay::setPCMDelay(int delay)
 	if (m_dvb_service)
 		m_dvb_service->setCacheEntry(eDVBService::cPCMDELAY, delay ? delay : -1);
 	int generalPCMdelay = eSimpleConfig::getInt("config.av.generalPCMdelay");
-	if (m_soft_decoder && m_csa_session && m_csa_session->isActive())
-	{
-		m_soft_decoder->setPCMDelay(delay + generalPCMdelay);
-		eDebug("[eDVBServicePlay] Setting audio delay: setPCMDelay (SoftDecoder), %d + %d", delay, generalPCMdelay);
-	}
-	else if (m_decoder)
+	if (m_decoder)
 	{
 		m_decoder->setPCMDelay(delay + generalPCMdelay);
 		eDebug("[eDVBServicePlay] Setting audio delay: setPCMDelay, %d + %d", delay, generalPCMdelay);
+	}
+}
+
+bool eDVBServicePlay::isSoftDescrambled()
+{
+	const eDMXCSAStatus *status = eDMXCSAStatus::getInstance();
+	ePtr<iDVBDemux> demux;
+	uint8_t id = 0;
+
+	if (!status || m_is_pvr || m_is_stream || m_service_handler.getDataDemux(demux) || !demux)
+		return false;
+	demux->getCADemuxID(id);
+	return status->isActive(id);
+}
+
+void eDVBServicePlay::softDescramblingEvent(int demux, int what)
+{
+	ePtr<iDVBDemux> mine;
+	uint8_t id = 0;
+
+	if (m_is_pvr || m_is_stream || m_service_handler.getDataDemux(mine) || !mine)
+		return;
+	mine->getCADemuxID(id);
+	if (id != demux)
+		return;
+	switch (what)
+	{
+	case eDMXCSAStatus::evDelayRaised:
+		m_event((iPlayableService*)this, evDmxcsaDelayRaised);
+		break;
+	case eDMXCSAStatus::evDelayLimit:
+		m_event((iPlayableService*)this, evDmxcsaDelayLimit);
+		break;
+	case eDMXCSAStatus::evBadCw:
+		m_event((iPlayableService*)this, evDmxcsaBadCw);
+		break;
+	default:
+		break;
+	}
+}
+
+void eDVBServicePlay::softDescramblingChanged()
+{
+	bool now = isSoftDescrambled();
+
+	if (now != m_soft_descrambled)
+	{
+		m_soft_descrambled = now;
+		m_event((iPlayableService*)this, evUpdatedInfo);
 	}
 }
 
@@ -5095,12 +5096,10 @@ void eDVBServicePlay::video_event(struct iTSMPEGDecoder::videoEvent event)
 	switch(event.type) {
 		case iTSMPEGDecoder::videoEvent::eventSizeChanged:
 			m_event((iPlayableService*)this, evVideoSizeChanged);
-			// For SoftCSA: Send evUpdatedInfo on first video size event
-			// Some skins only query video info on evUpdatedInfo, not on evVideoSizeChanged
-			if (m_csa_session && m_csa_session->isActive() && !m_soft_decoder_video_info_valid)
+			// The picture is there: say once more who descrambles it.
+			if (isSoftDescrambled())
 			{
-				eDebug("[eDVBServicePlay] SoftCSA: First video size event, sending evUpdatedInfo to skin");
-				m_soft_decoder_video_info_valid = true;
+				m_soft_descrambled = true;
 				m_event((iPlayableService*)this, evUpdatedInfo);
 			}
 			break;
@@ -5148,285 +5147,7 @@ void eDVBServicePlay::setQpipMode(bool value, bool audio)
 
 		m_decoder->set();
 	}
-
-	if (m_soft_decoder)
-		m_soft_decoder->setNoAudio(m_noaudio, m_current_audio_pid);
 }
-
-// ==================== Software Descrambling ====================
-
-void eDVBServicePlay::setupSpeculativeDescrambling()
-{
-	// Only for Live-TV, not for PVR, streams, StreamRelay
-	if (m_is_pvr || m_is_stream)
-		return;
-
-	// libdvbcsa missing -> software descrambling not possible, skip all setup
-	if (!eDVBCSAEngine::isAvailable())
-		return;
-
-	eDebug("[eDVBServicePlay] Encrypted channel, creating speculative CSA session");
-
-	// Create session (starts INACTIVE, will activate when CSA-ALT detected from ECM)
-	eServiceReferenceDVB ref = eServiceReferenceDVB(m_reference.toString());
-	m_csa_session = new eDVBCSASession(ref);
-	if (!m_csa_session->init())
-	{
-		eWarning("[eDVBServicePlay] Failed to initialize CSA session");
-		m_csa_session = nullptr;
-		return;
-	}
-
-	// Create SoftDecoder (will start when session activates)
-	m_soft_decoder = new eDVBSoftDecoder(m_service_handler, m_dvb_service, m_decoder_index);
-	m_soft_decoder->setNoAudio(m_noaudio);
-	m_soft_decoder->setSession(m_csa_session);
-
-	// Connect to SoftDecoder's audio PID selection signal
-	m_soft_decoder->m_audio_pid_selected.connect(
-		sigc::mem_fun(*this, &eDVBServicePlay::onSoftDecoderAudioPidSelected));
-
-	// Suppress SoftCSA activation when CI module handles decryption
-	m_csa_session->shouldSuppressActivation = [this]() {
-		return m_service_handler.isCiConnected();
-	};
-
-	// Connect to session's activated signal for decoder handover
-	m_csa_session->activated.connect(
-		sigc::mem_fun(*this, &eDVBServicePlay::onSessionActivated));
-
-	// The onSessionActivated callback will be triggered when ECM analysis
-	// detects CSA-ALT and activates the session.
-
-	eDebug("[eDVBServicePlay] Speculative CSA session created, waiting for ECM analysis");
-}
-
-void eDVBServicePlay::onSessionActivated(bool active)
-{
-	eDebug("[eDVBServicePlay] Session activated callback: active=%d", active);
-
-	if (active && m_soft_decoder)
-	{
-		// CSA-ALT detected from ECM - SoftDecoder takes over
-		eDebug("[eDVBServicePlay] SW-Descrambling activated, SoftDecoder takes over");
-
-		// Disconnect old video event connection first
-		m_video_event_connection = nullptr;
-
-		// Step 1: Release HW decoder resources
-		if (m_decoder)
-		{
-			// 0 = Quick (no pause), 1 = Normal (pause), 2 = Aggressive (pause + slot reset)
-			int decoder_release = eSimpleConfig::getInt("config.softcsa.decoderRelease", 0);
-			bool needsPause = (decoder_release >= 1);
-
-			if (needsPause)
-			{
-				eDebug("[eDVBServicePlay] Pausing HW decoder for clean release");
-				m_decoder->pause();
-			}
-			else
-			{
-				eDebug("[eDVBServicePlay] Quick-releasing HW decoder (PIDs only, no pause)");
-			}
-
-			// Clear video/audio PIDs - this releases the hardware for SoftDecoder
-			// NOTE: We keep TextPID active! Teletext/subtitle data is NOT encrypted
-			// and continues to be read from the frontend demux by existing parsers.
-			m_decoder->setVideoPID(-1, -1);
-			m_decoder->setAudioPID(-1, -1);
-			m_decoder->setSyncPCR(-1);
-			m_decoder->set();
-			// Disconnect video event
-			m_video_event_connection = nullptr;
-			// Release the decoder reference so SoftDecoder can use video0/audio0
-			m_decoder = nullptr;
-			eDebug("[eDVBServicePlay] HW decoder released (fast path)");
-		}
-
-		// Connect SoftDecoder signals BEFORE start() - m_decoder_ready and the
-		// first video size event can fire synchronously inside start() when CW
-		// is already available, so connecting afterwards would miss them.
-		m_soft_decoder->connectVideoEvent(
-			sigc::mem_fun(*this, &eDVBServicePlay::video_event),
-			m_video_event_connection);
-		m_soft_decoder->m_decoder_ready.connect(
-			sigc::mem_fun(*this, &eDVBServicePlay::onSoftDecoderReady));
-		m_soft_decoder_video_info_valid = false;
-
-		// Step 2: Start the soft decoder (now has access to video0/audio0)
-		eDebug("[eDVBServicePlay] Starting SoftDecoder");
-		if (m_soft_decoder->start() != 0)
-		{
-			eWarning("[eDVBServicePlay] Failed to start SoftDecoder");
-			// Restore old decoder on failure
-			updateDecoder();
-			return;
-		}
-
-		eDebug("[eDVBServicePlay] SoftDecoder takeover complete");
-	}
-	else if (!active && m_soft_decoder)
-	{
-		// Session deactivated - stop SW descrambling
-		eDebug("[eDVBServicePlay] SW-Descrambling deactivated");
-		m_soft_decoder->stop();
-		m_soft_decoder = nullptr;
-
-		// Re-setup hardware decoder
-		updateDecoder();
-	}
-}
-
-void eDVBServicePlay::onSoftDecoderReady()
-{
-	eDebug("[eDVBServicePlay] SoftDecoder decoder ready - notifying skin");
-	m_event((iPlayableService*)this, evUpdatedInfo);
-}
-
-void eDVBServicePlay::onSoftDecoderAudioPidSelected(int pid)
-{
-	// SoftDecoder selected an audio track - update our tracking variable
-	// so that getCurrentTrack() returns the correct index
-	if (pid > 0 && pid != m_current_audio_pid)
-	{
-		eDebug("[eDVBServicePlay] SoftDecoder selected audio PID %04x, updating m_current_audio_pid", pid);
-		m_current_audio_pid = pid;
-	}
-}
-
-void eDVBServicePlay::cleanupSoftwareDescrambling()
-{
-	// Aggressive mode: reset HW-descrambler slot when leaving any encrypted
-	// service.
-	if (eDVBServicePMTHandler::program prog;
-		m_service_handler.getProgramInfo(prog) == 0
-		&& prog.isCrypted()
-		&& m_csa_session
-		&& eSimpleConfig::getInt("config.softcsa.decoderRelease", 0) == 2)
-		resetHwDescramblerSlot();
-
-	if (m_decoder)
-	{
-		eDebug("[eDVBServicePlay] Cleaning up HW decoder for clean handover");
-
-		// 0 = Quick (no pause), 1 = Normal (pause), 2 = Aggressive (pause + slot reset)
-		int decoder_release = eSimpleConfig::getInt("config.softcsa.decoderRelease", 0);
-		bool needsPause = (decoder_release >= 1);
-
-		if (needsPause)
-		{
-			eDebug("[eDVBServicePlay] Pausing HW decoder for clean handover");
-			m_decoder->pause();
-		}
-		else
-		{
-			eDebug("[eDVBServicePlay] Skipping pause() for faster channel switch");
-		}
-		if (!m_soft_decoder)  // [norhap] Do not clear PIDs if decoding with software (such as ExtEplayer3 or GstPlayer)
-		{
-			// Clear PIDs - required on all platforms
-			m_decoder->setVideoPID(-1, -1);
-			m_decoder->setAudioPID(-1, -1);
-			m_decoder->setSyncPCR(-1);
-			m_decoder->setTextPID(-1);
-			m_decoder->set();
-		}
-	}
-
-	if (m_soft_decoder)
-	{
-		eDebug("[eDVBServicePlay] Cleaning up SoftDecoder");
-		m_video_event_connection = nullptr;
-		m_soft_decoder->stop();
-		m_soft_decoder = nullptr;
-	}
-
-	if (m_csa_session)
-	{
-		eDebug("[eDVBServicePlay] Cleaning up CSA session");
-		m_csa_session = nullptr;
-	}
-
-	if (m_timeshift_csa_session)
-	{
-		eDebug("[eDVBServicePlay] Cleaning up timeshift CSA session");
-		m_timeshift_csa_session = nullptr;
-	}
-
-	m_csa_activated_conn = nullptr;
-	m_soft_decoder_video_info_valid = false;
-}
-
-void eDVBServicePlay::resetHwDescramblerSlot()
-{
-	// Works around drivers (dm900) where CA_SET_PID(pid, -1) returns ok but
-	// the slot keeps descrambling with old CWs. Must run BEFORE the next
-	// service tunes - after CSA-ALT detection the slot ignores all ioctls.
-
-	// Collect this service's stream PIDs from the cached PMT
-	std::set<int> pids;
-	if (eDVBServicePMTHandler::program program; !m_service_handler.getProgramInfo(program))
-	{
-		for (const auto& v : program.videoStreams)
-			if (v.pid > 0 && v.pid < 0x1fff) pids.insert(v.pid);
-		for (const auto& a : program.audioStreams)
-			if (a.pid > 0 && a.pid < 0x1fff) pids.insert(a.pid);
-		for (const auto& s : program.subtitleStreams)
-			if (s.pid > 0 && s.pid < 0x1fff) pids.insert(s.pid);
-		if (program.pcrPid > 0 && program.pcrPid < 0x1fff) pids.insert(program.pcrPid);
-		if (program.textPid > 0 && program.textPid < 0x1fff) pids.insert(program.textPid);
-	}
-
-	if (pids.empty())
-	{
-		eDebug("[eDVBServicePlay] HW-descr reset: no PIDs in program info, skipping");
-		return;
-	}
-
-	// ca<N> matches demux<N>; fall back to ca0.
-	int ca_id = 0;
-	{
-		ePtr<iDVBDemux> demux;
-		if (!m_service_handler.getDataDemux(demux) && demux)
-		{
-			uint8_t did = 0;
-			demux->getCADemuxID(did);
-			ca_id = did;
-		}
-	}
-	const std::string ca_path = "/dev/dvb/adapter0/ca" + std::to_string(ca_id);
-
-	int disabled = 0;
-	int reset = 0;
-
-	if (int fd = ::open(ca_path.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC); fd >= 0)
-	{
-		for (int pid : pids)
-		{
-			struct ca_pid p = {(unsigned int)pid, -1};
-			if (::ioctl(fd, CA_SET_PID, &p) == 0)
-				disabled++;
-		}
-
-		if (::ioctl(fd, CA_RESET, 0) == 0)
-			reset++;
-
-		::close(fd);
-	}
-	else
-	{
-		eDebug("[eDVBServicePlay] HW-descr reset: %s open failed (%m)", ca_path.c_str());
-		return;
-	}
-
-	std::this_thread::sleep_for(std::chrono::milliseconds(200));
-
-	eDebug("[eDVBServicePlay] HW-descr reset: %s %zu PIDs, disabled=%d reset=%d, sleep=200ms",
-		ca_path.c_str(), pids.size(), disabled, reset);
-}
-
-// ==================== End Software Descrambling ====================
 
 DEFINE_REF(eDVBServicePlay)
 

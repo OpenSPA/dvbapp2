@@ -17,6 +17,9 @@
 #include <lib/dvb/specs.h>
 #include "filepush.h"
 
+#ifdef GTX_DVB_AV
+#include <time.h>
+#endif
 #include <errno.h>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -161,6 +164,19 @@ void eDVBResourceManager::feStateChanged()
 
 std::map<std::string, std::string> eDVBAdapterLinux::mappedFrontendName;
 
+#ifdef GTX_DVB_AV
+// Filled after USB/SAT>IP providers have created their proxy frontends.
+static std::map<int, int> gtxVirtualDemuxSources;
+
+static bool readGtxVtunerRoute(int slot, int &demux, int &frontend)
+{
+	char path[64];
+	snprintf(path, sizeof(path), "/sys/class/misc/vtuner%d/route", slot);
+	std::ifstream route(path);
+	return static_cast<bool>(route >> demux >> frontend);
+}
+#endif
+
 DEFINE_REF(eDVBAdapterLinux);
 eDVBAdapterLinux::eDVBAdapterLinux(int nr): m_nr(nr)
 {
@@ -182,29 +198,42 @@ void eDVBAdapterLinux::scanDevices()
 		 */
 		char filename[128];
 		snprintf(filename, sizeof(filename), "/sys/class/dvb/dvb%d.frontend%d", m_nr, num_fe);
-		if (::access(filename, X_OK) < 0) break;
+		if (::access(filename, X_OK) < 0)
+		{
+#ifdef GTX_DVB_AV
+			// A SAT>IP provider can release a frontend below a still active one.
+			if (!m_nr && ++num_fe < 6)
+				continue;
+#endif
+			break;
+		}
 		snprintf(filename, sizeof(filename), "/dev/dvb/adapter%d/frontend%d", m_nr, num_fe);
-		eDVBFrontend *fe;
 		std::string name = filename;
 		std::map<std::string, std::string>::iterator it = mappedFrontendName.find(name);
 		if (it != mappedFrontendName.end()) name = it->second;
 
+		int simulateOk = 0;
+		int frontendOk = 0;
+		ePtr<eDVBFrontend> simulateFrontend = new eDVBFrontend(name.c_str(), num_fe, simulateOk, true);
+		ePtr<eDVBFrontend> frontend = new eDVBFrontend(name.c_str(), num_fe, frontendOk, false, simulateFrontend);
+		if (simulateOk && frontendOk)
 		{
-			int ok = 0;
-			fe = new eDVBFrontend(name.c_str(), num_fe, ok, true);
-			if (ok)
-				m_simulate_frontend.push_back(ePtr<eDVBFrontend>(fe));
-		}
-
-		{
-			int ok = 0;
-			fe = new eDVBFrontend(name.c_str(), num_fe, ok, false, fe);
-			if (ok)
-				m_frontend.push_back(ePtr<eDVBFrontend>(fe));
+			// Both lists are indexed together; a failed probe must not shift their pairing.
+			m_simulate_frontend.push_back(simulateFrontend);
+			m_frontend.push_back(frontend);
 		}
 		++num_fe; // NOSONAR
 	}
 
+#ifdef GTX_DVB_AV
+	if (!m_nr)
+	{
+		gtxVirtualDemuxSources.clear();
+		for (int slot = 0, demux, frontend; readGtxVtunerRoute(slot, demux, frontend); ++slot)
+			if (demux >= 0)
+				gtxVirtualDemuxSources[demux] = frontend;
+	}
+#endif
 		// scan demux
 	int num_demux = 0;
 	while (1)
@@ -308,20 +337,28 @@ eDVBUsbAdapter::eDVBUsbAdapter(int nr)
 	int frontend = -1;
 	char filename[256] = {};
 	char name[128] = {0};
+#ifdef GTX_DVB_AV
+	struct dtv_property usbSystems = {};
+	struct dtv_properties usbQuery = {1, &usbSystems};
+	int virtualDemux = -1, virtualFrontend = -1;
+	int vtunerid = 0;
+#else
 	int vtunerid = nr - 1;
 	char buffer[4*1024];
 	char* buf_pos;
 	ssize_t rd;
 	int fd;
+	/* the highest frontend of adapter0 so far, -1 for a box without tuners */
+	int num_fe = -1;
+#endif
 
 	pumpThread = 0;
 	rtlSDRBridge = false;
 	running = false;
 
-	int num_fe = 0;
-
 	demuxFd = vtunerFd = pipeFd[0] = pipeFd[1] = -1;
 
+#ifndef GTX_DVB_AV
 	/* we need to know exactly what frontend is internal or initialized! */
 	fd = open("/proc/bus/nim_sockets", O_RDONLY);
 	if (fd < 0)
@@ -349,6 +386,8 @@ eDVBUsbAdapter::eDVBUsbAdapter(int nr)
 	num_fe++;
 	snprintf(filename, sizeof(filename), "/dev/dvb/adapter0/frontend%d", num_fe);
 	virtualFrontendName = filename;
+
+#endif
 
 	/* find the device name */
 	snprintf(filename, sizeof(filename), "/sys/class/dvb/dvb%d.frontend0/device/product", nr);
@@ -382,6 +421,11 @@ eDVBUsbAdapter::eDVBUsbAdapter(int nr)
 		frontend = -1;
 		goto error;
 	}
+#ifdef GTX_DVB_AV
+	usbSystems.cmd = DTV_ENUM_DELSYS;
+	if (ioctl(frontend, FE_GET_PROPERTY, &usbQuery) < 0)
+		usbSystems.u.buffer.len = 0;
+#endif
 	::close(frontend);
 	frontend = -1;
 
@@ -463,7 +507,7 @@ eDVBUsbAdapter::eDVBUsbAdapter(int nr)
 		goto error;
 	}
 
-#ifdef VMSG_TYPE2
+#if defined(VMSG_TYPE2) || defined(GTX_DVB_AV)
 #define VTUNER_GET_MESSAGE  11
 #define VTUNER_SET_RESPONSE 12
 #define VTUNER_SET_NAME     13
@@ -484,10 +528,23 @@ eDVBUsbAdapter::eDVBUsbAdapter(int nr)
 #endif
 #define VTUNER_SET_DELSYS 32
 #define VTUNER_SET_ADAPTER 33
+#ifdef GTX_DVB_AV
+	if (ioctl(vtunerFd, VTUNER_SET_NAME, name) < 0 ||
+		ioctl(vtunerFd, VTUNER_SET_TYPE, type) < 0 ||
+		ioctl(vtunerFd, VTUNER_SET_FE_INFO, &fe_info) < 0 ||
+		(usbSystems.u.buffer.len && ioctl(vtunerFd, VTUNER_SET_DELSYS, usbSystems.u.buffer.data) < 0) ||
+		ioctl(vtunerFd, VTUNER_SET_ADAPTER, nr) < 0 ||
+		ioctl(vtunerFd, VTUNER_SET_HAS_OUTPUTS, "no") < 0 ||
+		!readGtxVtunerRoute(vtunerid, virtualDemux, virtualFrontend) || virtualFrontend < 0)
+		goto error;
+	snprintf(filename, sizeof(filename), "/dev/dvb/adapter0/frontend%d", virtualFrontend);
+	virtualFrontendName = filename;
+#else
 	ioctl(vtunerFd, VTUNER_SET_NAME, name);
 	ioctl(vtunerFd, VTUNER_SET_TYPE, type);
 	ioctl(vtunerFd, VTUNER_SET_HAS_OUTPUTS, "no");
 	ioctl(vtunerFd, VTUNER_SET_ADAPTER, nr);
+#endif
 	rtlSDRBridge = isRTL2832FrontendName(name) || isRTL2832FrontendName(fe_info.name);
 	if (rtlSDRBridge)
 		eDebug("[eDVBUsbAdapter] adapter%d is an RTL-SDR bridge", nr);
@@ -1266,6 +1323,13 @@ RESULT eDVBResourceManager::allocateDemux(eDVBRegisteredFrontend *fe, ePtr<eDVBA
 	 * the first demuxes for live tv, and start with the last for pvr playback
 	 */
 
+#ifdef GTX_DVB_AV
+	int virtualDemuxId = -1;
+	if (fe && fesource >= 0)
+		for (const auto &route : gtxVirtualDemuxSources)
+			if (route.second == fesource)
+				virtualDemuxId = route.first;
+#endif
 	bool use_decode_demux = (fe || (cap & iDVBChannel::capDecode));
 
 	if (!use_decode_demux)
@@ -1276,7 +1340,13 @@ RESULT eDVBResourceManager::allocateDemux(eDVBRegisteredFrontend *fe, ePtr<eDVBA
 
 	while (i != m_demux.end())
 	{
+#ifdef GTX_DVB_AV
+		i->m_demux->getCADemuxID(d);
+		bool matchesSource = virtualDemuxId >= 0 ? d == virtualDemuxId : !gtxVirtualDemuxSources.count(d);
+		if (i->m_adapter == adapter && matchesSource)
+#else
 		if (i->m_adapter == adapter)
+#endif
 		{
 			if (!i->m_inuse)
 			{
@@ -1958,6 +2028,11 @@ public:
 		m_parity_switch_delay(0),
 		m_parity(-1)
 	{}
+#ifdef GTX_DVB_AV
+	void enablePcrPacing() { m_pace_pcr = true; }
+	/* speed of winding, negative = backward, 0 = off */
+	void setWindRate(int rate) { m_wind_rate = rate; m_wind_restart = true; }
+#endif
 	void setIFrameSearch(int enabled) { m_iframe_search = enabled; m_iframe_state = 0; }
 
 			/* "timebase change" is for doing trickmode playback at an exact speed, even when pictures are skipped. */
@@ -1965,16 +2040,137 @@ public:
 	void setTimebaseChange(int ratio) { m_timebase_change = ratio; } /* 16bit fixpoint, 0 for disable */
 	void setParitySwitchDelay(int msdelay) { m_parity_switch_delay = msdelay; }
 protected:
-	int m_iframe_search, m_iframe_state, m_pid;
-	int m_timebase_change;
+	std::atomic<int> m_iframe_search;
+	int m_iframe_state, m_pid;
+	std::atomic<int> m_timebase_change;
 	int m_packet_size;
 	int m_parity_switch_delay;
 	int m_parity;
+#ifdef GTX_DVB_AV
+	void paceByPcr(const unsigned char *data, int len);
+	void paceWinding(const unsigned char *data, int len, int rate);
+	std::atomic<int> m_wind_rate{0};
+	std::atomic<bool> m_wind_restart{true};
+	int64_t m_wind_first_pts = 0, m_wind_last = 0, m_wind_base_ns = 0;
+	bool m_pace_pcr = false;
+	int m_clock_pid = -1;
+	int64_t m_last_pcr = -1, m_deadline_ns = 0, m_last_seen_ns = 0;
+#endif
 	void filterRecordData(const unsigned char *data, int len);
 };
 
+#ifdef GTX_DVB_AV
+// The SM1 memory frontend accepts data at memory speed. Feed a recording at
+// its original multiplex rate so neither the TS tap nor the audio queue overruns.
+void eDVBChannelFilePush::paceByPcr(const unsigned char *data, int len)
+{
+	if (m_packet_size < 188 || m_iframe_search || m_timebase_change)
+	{
+		m_last_pcr = -1;
+		return;
+	}
+	timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	constexpr int64_t second = 1000000000LL;
+	const int64_t now = ts.tv_sec * second + ts.tv_nsec;
+	bool found = false;
+	for (int offset = 0; offset + m_packet_size <= len; offset += m_packet_size)
+	{
+		const auto *p = data + offset + m_packet_size - 188;
+		if (p[0] != 0x47 || (p[1] & 0x80) || !(p[3] & 0x20) ||
+			p[4] < 7 || p[4] > 183 || !(p[5] & 0x10))
+			continue;
+		const int pid = ((p[1] & 0x1f) << 8) | p[2];
+		if (pid != m_clock_pid)
+		{
+			if (m_clock_pid >= 0 && now - m_last_seen_ns < second / 2)
+				continue;
+			m_clock_pid = pid;
+			m_last_pcr = -1;
+		}
+		const int64_t pcr = (int64_t(p[6]) << 25) | (p[7] << 17) |
+			(p[8] << 9) | (p[9] << 1) | (p[10] >> 7);
+		const int64_t delta = (pcr - m_last_pcr) & ((1LL << 33) - 1);
+		if (m_last_pcr < 0 || (p[5] & 0x80) || delta > 90000 ||
+			now - m_deadline_ns > second / 2)
+			m_deadline_ns = now;
+		else
+			m_deadline_ns += delta * second / 90000;
+		m_last_seen_ns = now;
+		m_last_pcr = pcr;
+		found = true;
+	}
+	if (found && m_deadline_ns > now)
+	{
+		const timespec deadline = {static_cast<time_t>(m_deadline_ns / second),
+			static_cast<long>(m_deadline_ns % second)};
+		// The filepush pause/stop signal interrupts this wait on seek or zap.
+		clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &deadline, nullptr);
+	}
+}
+#endif
+
+#ifdef GTX_DVB_AV
+// Winding sends single key pictures. Hold each one back until its time in the
+// recording is reached at the speed of the winding.
+void eDVBChannelFilePush::paceWinding(const unsigned char *data, int len, int rate)
+{
+	constexpr int64_t second = 1000000000LL, wrap = 1LL << 33;
+	int64_t pts = -1;
+	for (int offset = 0; pts < 0 && offset + m_packet_size <= len; offset += m_packet_size)
+	{
+		const auto *p = data + offset + m_packet_size - 188;
+		if (p[0] != 0x47 || !(p[1] & 0x40) || !(p[3] & 0x10))
+			continue;
+		const int start = 4 + ((p[3] & 0x20) ? 1 + p[4] : 0);
+		if (start + 14 > 188)
+			continue;
+		const auto *h = p + start;
+		if (!h[0] && !h[1] && h[2] == 1 && (h[3] & 0xf0) == 0xe0 && (h[7] & 0x80))
+			pts = (int64_t(h[9] & 0x0e) << 29) | (h[10] << 22) | ((h[11] & 0xfe) << 14) | (h[12] << 7) | (h[13] >> 1);
+	}
+	if (pts < 0)
+		return;
+	timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	const int64_t now = ts.tv_sec * second + ts.tv_nsec;
+	const int speed = abs(rate);
+	int64_t gone = (rate > 0 ? pts - m_wind_first_pts : m_wind_first_pts - pts) & (wrap - 1);
+	if (gone > wrap / 2)
+		gone -= wrap;
+	int64_t deadline = m_wind_base_ns + gone * second / 90000 / speed;
+	// Start again after a seek, a jump of the PTS or a late disk.
+	if (m_wind_restart.exchange(false) || gone < -90000 || gone - m_wind_last > 270000LL * speed || now - deadline > second / 2)
+	{
+		m_wind_first_pts = pts;
+		m_wind_base_ns = now;
+		m_wind_last = 0;
+		return;
+	}
+	if (gone <= m_wind_last) // second field or next picture
+		return;
+	m_wind_last = gone;
+	// Short steps, a signal between the check and the sleep would be lost.
+	while (!interrupted())
+	{
+		clock_gettime(CLOCK_MONOTONIC, &ts);
+		const int64_t left = deadline - (ts.tv_sec * second + ts.tv_nsec);
+		if (left <= 0)
+			break;
+		const timespec step = {0, static_cast<long>(std::min<int64_t>(left, second / 20))};
+		nanosleep(&step, nullptr);
+	}
+}
+#endif
+
 void eDVBChannelFilePush::filterRecordData(const unsigned char *_data, int len)
 {
+#ifdef GTX_DVB_AV
+	if (const int rate = m_wind_rate)
+		paceWinding(_data, len, rate);
+	else if (m_pace_pcr)
+		paceByPcr(_data, len);
+#endif
 	if (m_parity_switch_delay)
 	{
 		int offset;
@@ -2094,8 +2290,20 @@ void eDVBChannel::pvrEvent(int event)
 {
 	switch (event)
 	{
+#ifdef GTX_DVB_AV
+	case eFilePushThread::evtWriteError:
+		if (m_ci_pvr)
+			m_event(this, evtFailed);
+		break;
+#endif
 	case eFilePushThread::evtSourceReady:
 	case eFilePushThread::evtReadError:
+#ifdef GTX_DVB_AV
+		if (m_ci_pvr && event == eFilePushThread::evtReadError) {
+			m_event(this, evtFailed);
+			break;
+		}
+#endif
 		if (m_state == state_tuning && m_source && m_source->isStream())
 		{
 			// Start PAT/PMT timeouts only after the asynchronous connection attempt.
@@ -2125,9 +2333,35 @@ void eDVBChannel::cueSheetEvent(int event)
 		return;
 	switch (event)
 	{
+#ifdef GTX_DVB_AV
+	case eCueSheet::evtFilePause:
+		if (m_cue->filePaused)
+			m_pvr_thread->pause();
+		else
+			m_pvr_thread->resume();
+		break;
+#endif
 	case eCueSheet::evtSeek:
 		eDebug("[eDVBChannel] seek.");
 		flushPVR(m_cue->m_decoding_demux);
+#ifdef GTX_DVB_AV
+		if (m_cue->filePaused)
+		{
+			// The stopped reader resolves this only at resume. The end of a time
+			// shift file has moved on by then, so fix seeks relative to it now:
+			// otherwise playback continues near live and the pause is lost.
+			pts_t length = 0;
+			if (getLength(length))
+				length = 0;
+			m_cue->m_lock.WrLock();
+			for (auto &request : m_cue->m_seek_requests)
+			{
+				if (!request.first && request.second < 0)
+					request.second = length + request.second > 0 ? length + request.second : 0;
+			}
+			m_cue->m_lock.Unlock();
+		}
+#endif
 		break;
 	case eCueSheet::evtSkipmode:
 	{
@@ -2136,7 +2370,18 @@ void eDVBChannel::cueSheetEvent(int event)
 			m_cue->m_seek_requests.push_back(std::pair<int, pts_t>(1, 0)); /* resync */
 			m_cue->m_lock.Unlock();
 			eRdLocker l(m_cue->m_lock);
+#ifdef GTX_DVB_AV
+			m_wind_start = m_wind_end = -1;
+			m_skipmode_frames = m_cue->m_skipmode_ratio / 90000;
+			m_skipmode_m = m_skipmode_frames; /* only its sign is used */
+			m_skipmode_n = m_skipmode_frames ? 512*1024 : 0;
+			m_skipmode_frames_remainder = 0;
+			m_pvr_thread->setWindRate(m_skipmode_frames);
+			eDebug("[eDVBChannel] wind at %dx", m_skipmode_frames);
+			if (false)
+#else
 			if (m_cue->m_skipmode_ratio)
+#endif
 			{
 				m_tstools_lock.lock();
 				int bitrate = m_tstools.calcBitrate(); /* in bits/s */
@@ -2163,11 +2408,14 @@ void eDVBChannel::cueSheetEvent(int event)
 					eWarning("[eDVBChannel] something is wrong with this cueSheetEvent calculation");
 					m_skipmode_frames = m_skipmode_n = m_skipmode_m = 0;
 				}
-			} else
+			}
+#ifndef GTX_DVB_AV
+			else
 			{
 				eDebug("[eDVBChannel] skipmode ratio is 0, normal play");
 				m_skipmode_frames = m_skipmode_n = m_skipmode_m = 0;
 			}
+#endif
 		}
 		m_pvr_thread->setIFrameSearch(m_skipmode_n != 0);
 		if (m_cue->m_skipmode_ratio != 0)
@@ -2223,6 +2471,70 @@ static size_t diff_upto(off_t high, off_t low, size_t max)
 	return max;
 }
 
+#ifdef GTX_DVB_AV
+/* Winding: the span of the next key picture, forward or backward. The faster, the more are left out. */
+void eDVBChannel::windToPicture(off_t &offset, unsigned int &size, int blocksize, int &sof)
+{
+	const bool backward = m_skipmode_m < 0;
+	const int pictures = abs(m_skipmode_m) * 4;
+	eSingleLocker l(m_tstools_lock);
+	if (!m_tstools.hasStructure())
+	{
+		/* No index: read a part of the file that should hold a key picture, the frame input
+		   leaves out the rest. */
+		const long long step = std::max<long long>(m_tstools.calcBitrate() / 8LL * abs(m_skipmode_m) / 8, size);
+		if (m_wind_start >= 0)
+			offset = align(m_wind_start + (backward ? -step : step), blocksize);
+		m_wind_start = offset;
+	}
+	else
+	{
+		off_t pos = m_wind_start < 0 ? offset : backward ? m_wind_start : m_wind_end;
+		size_t len = 0;
+		bool found = false;
+		for (int moved = 0; moved < pictures;)
+		{
+			off_t next = pos;
+			size_t next_len = 0;
+			int direction = backward ? -1 : 0;
+			if (m_tstools.findFrame(next, next_len, direction))
+				break;
+			found = true;
+			len = next_len;
+			m_wind_start = next;
+			m_wind_end = next + next_len;
+			moved += std::max(abs(direction), 1);
+			pos = backward ? m_wind_start : m_wind_end;
+		}
+		if (found)
+		{
+			/* the second field of an interlaced picture, and the packet that ends the last one */
+			off_t end = m_wind_start + len;
+			m_tstools.nextH264Picture(end);
+			offset = align(m_wind_start, blocksize);
+			size = align(end, blocksize) + blocksize - offset;
+			return;
+		}
+		if (!backward)
+		{
+			/* the end of the recording */
+			if (m_source && m_source->length() > 0)
+				offset = align(m_source->length(), blocksize);
+			return;
+		}
+		offset = -1;
+	}
+	if (backward && offset < 0)
+	{
+		eDebug("[eDVBChannel] reached SOF");
+		offset = 0;
+		m_wind_start = m_wind_end = -1;
+		m_skipmode_m = 0;
+		sof = 1;
+	}
+}
+#endif
+
 	/* remember, this gets called from another thread. */
 void eDVBChannel::getNextSourceSpan(off_t current_offset, size_t bytes_read, off_t &start, size_t &size, int blocksize, int &sof)
 {
@@ -2243,6 +2555,7 @@ void eDVBChannel::getNextSourceSpan(off_t current_offset, size_t bytes_read, off
 	}
 
 	//eDebug("[eDVBChannel] getNextSourceSpan, current offset is %08llx, m_skipmode_m = %d!", current_offset, m_skipmode_m);
+#ifndef GTX_DVB_AV
 	int frame_skip_success = 0;
 
 	if (m_skipmode_m)
@@ -2292,6 +2605,7 @@ void eDVBChannel::getNextSourceSpan(off_t current_offset, size_t bytes_read, off
 			}
 		}
 	}
+#endif
 
 	m_cue->m_lock.RdLock();
 
@@ -2315,8 +2629,14 @@ void eDVBChannel::getNextSourceSpan(off_t current_offset, size_t bytes_read, off
 			}
 			if (m_cue->m_decoder->getPTS(0, now))
 			{
+#ifdef GTX_DVB_AV
+				// Flushing the frame input invalidates its PTS before the reader
+				// resolves the seek. Use the existing index lookup below.
+				now = 0;
+#else
 				eDebug("[eDVBChannel] decoder getPTS failed, can't seek relative");
 				continue;
+#endif
 			}
 			if (m_debugSeek)
 				eDebug("[eDVBChannel] seekRelative: decoder->getPTS() succeeded, now=%lld (before getCurrentPosition/fixupPTS)", now);
@@ -2380,25 +2700,40 @@ void eDVBChannel::getNextSourceSpan(off_t current_offset, size_t bytes_read, off
 			if (pts < 0)
 				pts = 0;
 
+		off_t offset = 0;
+		bool have_offset = false;
+		const bool forward_ap_seek = relative == 2 && pts > 0; /* pts is overwritten below */
+
 		if (relative == 2) /* AP relative */
 		{
 			eDebug("[eDVBChannel] AP relative seeking: %lld, at %lld", pts, now);
 			pts_t nextap;
 			eSingleLocker l(m_tstools_lock);
-			if (m_tstools.getNextAccessPoint(nextap, now, pts))
-			{
-				pts = now - 90000; /* approx. 1s */
-				eDebug("[eDVBChannel] AP relative seeking failed!");
-			} else
+			if (m_tstools.getNextAccessPoint(nextap, now, pts) == 0)
 			{
 				pts = nextap;
 				eDebug("[eDVBChannel] next ap is %llu\n", pts);
 			}
+			else if (m_tstools.getNextAccessPointFromStructure(nextap, offset, now, pts) == 0)
+			{
+				pts = nextap;
+				have_offset = true;
+				eTrace("[eDVBChannel] next ap from structure data is %llu", pts);
+			} else
+			{
+				pts_t len;
+				bool forward = pts > 0;
+				pts = forward ? now + 90000 : now - 90000; /* approx. 1s */
+				if (forward && m_tstools.calcLen(len) == 0 && pts > len)
+					pts = len; /* not beyond the data written so far */
+				eDebug("[eDVBChannel] AP relative seeking failed!");
+				if (forward && pts <= now)
+					continue; /* nothing written after the current position yet */
+			}
 		}
 
-		off_t offset = 0;
 		m_tstools_lock.lock();
-		int r = m_tstools.getOffset(offset, pts, -1);
+		int r = have_offset ? 0 : m_tstools.getOffset(offset, pts, -1);
 		m_tstools_lock.unlock();
 		if (r)
 		{
@@ -2406,8 +2741,23 @@ void eDVBChannel::getNextSourceSpan(off_t current_offset, size_t bytes_read, off
 			continue;
 		}
 
+		if (forward_ap_seek && m_source_span.empty() && m_source)
+		{
+			/* The .sc data can be ahead of the recorded file and the pts->offset estimate can be
+			   too high. The length is negative when it is unknown (network streams). */
+			const off_t end = m_source->length();
+			if (end >= 0 && align(offset, blocksize) >= align(end, blocksize))
+			{
+				eDebug("[eDVBChannel] step forward to %jd is beyond the end of the data at %jd, ignored", (intmax_t)offset, (intmax_t)end);
+				continue;
+			}
+		}
+
 		eDebug("[eDVBChannel] ok, resolved skip (rel: %d, diff %lld), now at %16jx", relative, pts, (intmax_t)offset);
 		current_offset = align(offset, blocksize); /* in case tstools return non-aligned offset */
+#ifdef GTX_DVB_AV
+		m_wind_start = m_wind_end = -1;
+#endif
 
 		/* The pts->offset resolution above is approximate (no dense access points exist for
 		   these timeshift files) and has no way of knowing whether the requested pts actually
@@ -2434,6 +2784,19 @@ void eDVBChannel::getNextSourceSpan(off_t current_offset, size_t bytes_read, off
 	}
 
 	m_cue->m_lock.Unlock();
+
+#ifdef GTX_DVB_AV
+	if (m_skipmode_m)
+	{
+		windToPicture(current_offset, max, blocksize, sof);
+		if (sof)
+		{
+			start = current_offset;
+			size = max;
+			return;
+		}
+	}
+#endif
 
 	for (std::list<std::pair<off_t, off_t> >::const_iterator i(m_source_span.begin()); i != m_source_span.end(); ++i)
 	{
@@ -2663,6 +3026,18 @@ RESULT eDVBChannel::getDemux(ePtr<iDVBDemux> &demux, int cap)
 	return 0;
 }
 
+#ifdef GTX_DVB_AV
+RESULT eDVBChannel::prepareCIFile()
+{
+	ePtr<iDVBDemux> demux;
+	if (m_frontend || m_pvr_fd_dst >= 0 || getDemux(demux, iDVBChannel::capDecode))
+		return -EBUSY;
+	m_pvr_fd_dst = m_decoder_demux->get().openCIPVR();
+	m_ci_pvr = m_pvr_fd_dst >= 0;
+	return m_pvr_fd_dst < 0 ? m_pvr_fd_dst : 0;
+}
+#endif
+
 RESULT eDVBChannel::getFrontend(ePtr<iDVBFrontend> &frontend)
 {
 	frontend = 0;
@@ -2743,8 +3118,19 @@ RESULT eDVBChannel::playSource(ePtr<iTsSource> &source, const char *streaminfo_f
 		}
 	}
 
+#ifdef GTX_DVB_AV
+	if (m_ci_pvr)
+		flags |= FLAGBIT_CI_FILE;
+#endif
 	m_pvr_thread = new eDVBChannelFilePush(m_source->getPacketSize(), flags);
+#ifdef GTX_DVB_AV
+	if (!m_source->isStream())
+		m_pvr_thread->enablePcrPacing();
+	// The memory DVR has no read-ready commit event on a write-only fd.
+	m_pvr_thread->enablePVRCommit(0);
+#else
 	m_pvr_thread->enablePVRCommit(1);
+#endif
 	m_pvr_thread->setStreamMode(m_source->isStream());
 	m_pvr_thread->setScatterGather(this);
 
@@ -2772,6 +3158,9 @@ void eDVBChannel::stop()
 		::close(m_pvr_fd_dst);
 		m_pvr_fd_dst = -1;
 	}
+#ifdef GTX_DVB_AV
+	m_ci_pvr = false;
+#endif
 	m_source = NULL;
 	m_tstools.setSource(m_source);
 }
@@ -2837,6 +3226,23 @@ void eDVBChannel::forceSourcePosition(off_t offset)
 		m_pvr_thread->forcePosition(offset);
 }
 
+RESULT eDVBChannel::seekSourcePosition(off_t offset)
+{
+	if (!m_pvr_thread || offset < 0 || offset % 188)
+		return -1;
+	// Apply the new source position while stopped, then flush in playback order.
+	m_pvr_thread->pause();
+	m_pvr_thread->forcePosition(offset);
+	::ioctl(m_pvr_fd_dst, 0);
+	if (m_cue && m_cue->m_decoding_demux)
+		m_cue->m_decoding_demux->flush();
+#ifdef GTX_DVB_AV
+	if (!m_cue || !m_cue->filePaused)
+#endif
+		m_pvr_thread->resume();
+	return 0;
+}
+
 void eDVBChannel::flushPVR(iDVBDemux *decoding_demux)
 {
 			/* when seeking, we have to ensure that all buffers are flushed.
@@ -2860,7 +3266,10 @@ void eDVBChannel::flushPVR(iDVBDemux *decoding_demux)
 
 		/* demux will also flush all decoder.. */
 		/* resume will re-query the SG */
-	m_pvr_thread->resume();
+#ifdef GTX_DVB_AV
+	if (!m_cue || !m_cue->filePaused)
+#endif
+		m_pvr_thread->resume();
 }
 
 DEFINE_REF(eCueSheet);

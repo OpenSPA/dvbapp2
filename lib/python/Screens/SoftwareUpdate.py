@@ -17,6 +17,7 @@ from Components.Sources.StaticText import StaticText
 from Screens.MessageBox import MessageBox
 from Screens.ParentalControlSetup import ProtectedScreen
 from Screens.Screen import Screen, ScreenSummary
+from Screens.Setup import SetupSummary
 from Screens.Standby import QUIT_REBOOT, TryQuitMainloop
 from Tools.Directories import SCOPE_GUISKIN, resolveFilename
 from Tools.LoadPixmap import LoadPixmap
@@ -435,7 +436,9 @@ class RunSoftwareUpdate(Screen):
 		def modificationCallback(answer):
 			self.opkg.write("N" if answer else "Y")
 
-		if event == OpkgComponent.EVENT_DOWNLOAD:
+		if event == OpkgComponent.EVENT_PICON_STORAGE:
+			self["update"].appendText(f"\n{parameter}\n\n")
+		elif event == OpkgComponent.EVENT_DOWNLOAD:
 			self.downloadCount += 1
 			if parameter.find("_") == -1:  # Only display the downloading of the feed packages.
 				self["update"].appendText(f"{_("Downloading")}: '{parameter}'.\n")
@@ -478,7 +481,7 @@ class RunSoftwareUpdate(Screen):
 				self["update"].appendText(f"{ngettext("%d package was configured.", "%d packages were configured.", self.configureCount) % self.configureCount}\n")
 				if self.deselectCount:
 					self["update"].appendText(f"{ngettext("%d package was deselected.", "%d packages were deselected.", self.deselectCount) % self.deselectCount}\n")
-					self["update"].appendText(f"\n{_("Deselected packages usually occur because those packaged are incompatible with existing packages. While this is mostly harmless it is possible that your %s %s may experience issues.") % getBoxDisplayName()}\n")
+					self["update"].appendText(f"\n{_("Deselected packages usually occur because those packages are incompatible with existing packages. While this is mostly harmless it is possible that your %s %s may experience issues.") % getBoxDisplayName()}\n")
 				if event == OpkgComponent.EVENT_ERROR:
 					self["update"].appendText(f"\n\n{_("Error")}:\n{_("Your receiver might be now be unstable. Please consult the manual for further assistance before rebooting your %s %s.") % getBoxDisplayName()}\n")
 				self.activity = -1
@@ -523,16 +526,12 @@ class RunSoftwareUpdate(Screen):
 		return RunSoftwareUpdateSummary
 
 
-class RunSoftwareUpdateSummary(ScreenSummary):
+class RunSoftwareUpdateSummary(SetupSummary):
 	def __init__(self, session, parent):
-		ScreenSummary.__init__(self, session, parent=parent)
-		self["entry"] = StaticText()  # Use the same widget as the Setup Summary screen so the screens can be shared.
-		self["value"] = StaticText()  # Use the same widget as the Setup Summary screen so the screens can be shared.
+		SetupSummary.__init__(self, session, parent=parent)
+		self.skinName.insert(-1, "SetupSummary")  # Fall back to the SetupSummary skin before ScreenSummary.
 		self["activity"] = Slider(0, 100)
-		if self.addWatcher not in self.onShow:
-			self.onShow.append(self.addWatcher)
-		if self.removeWatcher not in self.onHide:
-			self.onHide.append(self.removeWatcher)
+		self.ignoreWidgets.append("activity")
 
 	def addWatcher(self):
 		if self.update not in self.parent.onTimerTick:

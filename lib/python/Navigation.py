@@ -1,5 +1,6 @@
 from os import remove
 from os.path import exists
+from sys import modules
 from time import ctime, time
 
 from enigma import canDVBIFallbackReleaseForRecording, eServiceCenter, eServiceReference, eStreamServer, eTimer, getBestPlayableServiceReference, getDVBIFallbackService, getDVBIPlaybackService, getDVBIServiceAvailability, iPlayableService, iRecordableService, iRecordableServicePtr, iServiceInformation, pNavigation
@@ -18,11 +19,11 @@ from Components.SystemInfo import BoxInfo
 from Plugins.Plugin import PluginDescriptor
 from Screens.InfoBar import InfoBar, MoviePlayer
 from Screens.InfoBarGenerics import streamrelay
-from Screens.MessageBox import MessageBox
 import Screens.Standby
+from Screens.Toast import Toast
 from Tools.BoundFunction import boundFunction
 from Tools.Directories import fileWriteLine
-from Tools.Notifications import AddPopup, AddNotification
+from Tools.Notifications import AddNotification
 from Tools.StbHardware import getFPWasTimerWakeup
 
 MODULE_NAME = __name__.split(".")[-1]
@@ -51,7 +52,6 @@ class Navigation:
 		self.indicatorRecordingsCount = None
 		self.anyRecordingsCount = None
 		self.realRecordingsCount = None
-		self.streamRetryOverride = False
 		self.pnav = pNavigation()
 		self.pnav.m_event.get().append(self.dispatchEvent)
 		self.pnav.m_record_event.get().append(self.dispatchRecordEvent)
@@ -63,6 +63,7 @@ class Navigation:
 		self.currentlyPlayingServiceOrGroup = None
 		self.currentlyPlayingService = None
 		self.originalPlayingServiceReference = None
+		self.groupServices = None  # Set for the next call of playService(), if the parental control was already checked for the service of a group.
 		Screens.Standby.TVstate()
 		self.skipWakeup = False
 		self.skipTVWakeup = False
@@ -77,6 +78,7 @@ class Navigation:
 		self.dvbiPlaybackService = None
 		self.skipServiceReferenceReset = False
 		self.retryServicePlayCount = 0
+		self.retryServicePlayTimer = None
 		self.streamRetryTimer = None
 		self.streamRetryService = None
 		self.streamRetryCount = 0
@@ -329,14 +331,11 @@ class Navigation:
 		bar = InfoBar.instance
 		ref = self.currentlyPlayingServiceOrGroup
 		streamRef = self.hybridPlaybackService or ref
-		isOverride = self.streamRetryOverride  # OpenSPA [norhap] add flag indicator HTTP stream injected into the demux e.g. ExtEplayer3.
 		if (not bar or ServiceEventTracker.getActiveInfoBar() is not bar or Screens.Standby.inStandby
-				or (self.isCurrentServiceDVBI and not isOverride)
-				or self.isCurrentServiceStreamRelay
-				or not ref or ref.flags & eServiceReference.isGroup
-				or (not isOverride and streamRef.type != 4097)
-				or (not isOverride and not streamRef.getPath().lower().startswith(("http://", "https://")))
-				or bar.seekstate != bar.SEEK_STATE_PLAY):
+			or self.isCurrentServiceDVBI or self.isCurrentServiceStreamRelay
+			or not ref or ref.flags & eServiceReference.isGroup or streamRef.type != 4097
+			or not streamRef.getPath().lower().startswith(("http://", "https://"))
+			or bar.seekstate != bar.SEEK_STATE_PLAY):
 			return None
 		service = self.getCurrentService()
 		seek = service and service.seek()
@@ -427,6 +426,12 @@ class Navigation:
 		print("[Navigation] DVB-I: reception failed, switching live service to its registered IP alternative.")
 		self.playService(logical, forceRestart=True, dvbiFallback=True)
 
+	def cancelServiceRetry(self):
+		# A single-shot timer is already inactive in its callback. Keep the count for that retry.
+		if self.retryServicePlayTimer and self.retryServicePlayTimer.isActive():
+			self.retryServicePlayTimer.stop()
+			self.retryServicePlayCount = 0
+
 	def dispatchRecordEvent(self, rec_service, event):
 		# print(f"[Navigation] Record_event {rec_service}, {event}.")
 		self.anyRecordingsCount = None
@@ -437,6 +442,15 @@ class Navigation:
 
 	def restartService(self):
 		self.playService(self.currentlyPlayingServiceOrGroup, forceRestart=True)
+
+	# Select the service of a group (alternatives) that is going to be played. The first value is None if there is no
+	# free tuner. Then the second value is the service that can be played after the current service was stopped.
+	#
+	def getGroupService(self, ref):
+		if not ref.flags & eServiceReference.isGroup:
+			return None, None
+		playref = getBestPlayableServiceReference(ref, ref)
+		return playref, playref or getBestPlayableServiceReference(ref, eServiceReference(), True)
 
 	def playService(self, ref, checkParentalControl=True, forceRestart=False, adjust=True, ignoreStreamRelay=False, event=None, dvbiFallback=False, dvbiTarget=None, streamRetry=False):
 
@@ -458,9 +472,6 @@ class Navigation:
 			print("[Navigation] Ignore request to play already running service.  (1)")
 			return 1
 
-		self.cancelDVBIFailure()
-		self.cancelStreamRetry(reset=not streamRetry)
-
 		# from Components.ServiceEventTracker import InfoBarCount
 		# InfoBarInstance = InfoBarCount == 1 and InfoBar.instance
 		InfoBarInstance = InfoBar.instance
@@ -470,29 +481,48 @@ class Navigation:
 		if InfoBarInstance:
 			currentServiceSource = InfoBarInstance.session.screen["CurrentService"]
 
-		if "%3a//" in ref.toString():
-			self.currentlyPlayingServiceReference = None
-			self.currentlyPlayingService = None
-			if currentServiceSource:
-				currentServiceSource.newService(False)
+		checkedServices, self.groupServices = self.groupServices, None
+		services = checkedServices or self.getGroupService(ref)  # Select the service only once, so the service that is checked is the one that is played.
+		playref, alternativeref = services
 
-		print(f"[Navigation] Playing ref '{ref and ref.toString()}'.")
-		self.currentlyPlayingServiceReference = ref
-		self.currentlyPlayingServiceOrGroup = ref
-		self.originalPlayingServiceReference = ref
+		def retryPlayService():
+			# The tuner of the previous service is free now, so another service of the group can be the best one. But the
+			# zap is already saved, so do not ask for a PIN any more. If the new service needs it, play the checked one.
+			newServices = self.getGroupService(ref)
+			if checkParentalControl and newServices[1] and not parentalControl.isServicePlayable(newServices[1], None):
+				newServices = services
+			self.groupServices = newServices
+			try:
+				self.playService(ref, checkParentalControl, forceRestart, adjust)
+			finally:
+				self.groupServices = None
 
-		isStreamRelay = False
+		if checkedServices or not checkParentalControl or parentalControl.isServicePlayable(ref, boundFunction(self.playService, checkParentalControl=False, forceRestart=forceRestart, adjust=adjust, dvbiTarget=dvbiTarget), groupService=alternativeref):
+			self.cancelDVBIFailure()
+			self.cancelStreamRetry(reset=not streamRetry)
+			self.cancelServiceRetry()
 
-		if InfoBarInstance and currentServiceSource:
-			currentServiceSource.newService(ref)
-			InfoBarInstance.session.screen["Event_Now"].updateSource(self.currentlyPlayingServiceReference)
-			InfoBarInstance.session.screen["Event_Next"].updateSource(self.currentlyPlayingServiceReference)
-			InfoBarInstance.serviceStarted()
+			if "%3a//" in ref.toString():
+				self.currentlyPlayingServiceReference = None
+				self.currentlyPlayingService = None
+				if currentServiceSource:
+					currentServiceSource.newService(False)
 
-		if not checkParentalControl or parentalControl.isServicePlayable(ref, boundFunction(self.playService, checkParentalControl=False, forceRestart=forceRestart, adjust=adjust, dvbiTarget=dvbiTarget)):
+			print(f"[Navigation] Playing ref '{ref and ref.toString()}'.")
+			self.currentlyPlayingServiceReference = ref
+			self.currentlyPlayingServiceOrGroup = ref
+			self.originalPlayingServiceReference = ref
+
+			isStreamRelay = False
+
+			if InfoBarInstance and currentServiceSource:
+				currentServiceSource.newService(ref)
+				InfoBarInstance.session.screen["Event_Now"].updateSource(self.currentlyPlayingServiceReference)
+				InfoBarInstance.session.screen["Event_Next"].updateSource(self.currentlyPlayingServiceReference)
+				InfoBarInstance.serviceStarted()
+
 			if ref.flags & eServiceReference.isGroup:
 				oldref = self.currentlyPlayingServiceReference or eServiceReference()
-				playref = getBestPlayableServiceReference(ref, oldref)
 				if playref:
 					if not ignoreStreamRelay:
 						playref, isStreamRelay = streamrelay.streamrelayChecker(playref)
@@ -505,7 +535,6 @@ class Navigation:
 					print("[Navigation] Ignore request to play already running service.  (2)")
 					return 1
 				if not playref:
-					alternativeref = getBestPlayableServiceReference(ref, eServiceReference(), True)
 					self.stopService()
 					if alternativeref and self.pnav:
 						self.currentlyPlayingServiceReference = alternativeref
@@ -517,15 +546,11 @@ class Navigation:
 							if oldref and ("://" in oldref.getPath() or streamrelay.checkService(oldref)):
 								print("[Navigation] Streaming was active, try again.")  # Use timer to give the stream server the time to deallocate the tuner.
 								self.retryServicePlayTimer = eTimer()
-								self.retryServicePlayTimer.callback.append(boundFunction(self.playService, ref, checkParentalControl, forceRestart, adjust))
+								self.retryServicePlayTimer.callback.append(retryPlayService)
 								self.retryServicePlayTimer.start(500, True)
 						else:
 							print(f"[Navigation] Alternative ref as simulate is '{alternativeref.toString()}'.")
 					return 0
-				elif checkParentalControl and not parentalControl.isServicePlayable(playref, boundFunction(self.playService, checkParentalControl=False)):
-					if self.currentlyPlayingServiceOrGroup and InfoBarInstance and InfoBarInstance.servicelist.servicelist.setCurrent(self.currentlyPlayingServiceOrGroup, adjust):
-						self.currentlyPlayingServiceOrGroup = InfoBarInstance.servicelist.servicelist.getCurrent()
-					return 1
 			else:
 				playref = ref
 			if self.pnav:
@@ -539,13 +564,6 @@ class Navigation:
 					self.pnav.stopService()
 				else:
 					self.skipServiceReferenceReset = True
-					from enigma import eFCCServiceManager  # OpenSPA [norhap] Set FCC not enabled if fallback tuner is active.
-					if config.usage.remote_fallback_enabled.value:
-						eFCCServiceManager.getInstance().setFCCEnable(False)
-						self.serviceHook(playref)
-						return 1
-					else:
-						eFCCServiceManager.getInstance().setFCCEnable(True)
 				# The addon registers only verified equivalents. The native resolver
 				# has an empty map by default and performs no I/O on the zap path.
 				dvbiRef = dvbiTarget or getDVBIFallbackService(playref, dvbiFallback)
@@ -598,7 +616,7 @@ class Navigation:
 					self.retryServicePlayCount = 1  # Pre-arm retry cycle in case play fails after delay.
 					print("[Navigation] Stream relay was active, delay the zap till tuner is freed.")
 					self.retryServicePlayTimer = eTimer()
-					self.retryServicePlayTimer.callback.append(boundFunction(self.playService, ref, checkParentalControl, forceRestart, adjust))
+					self.retryServicePlayTimer.callback.append(retryPlayService)
 					delay = 2000 if self.firstStart else config.misc.softcam_streamrelay_delay.value
 					self.firstStart = False
 					self.retryServicePlayTimer.start(delay, True)
@@ -619,7 +637,7 @@ class Navigation:
 					if self.retryServicePlayCount > 0 and self.retryServicePlayCount <= 20:
 						print(f"[Navigation] Streaming was active, try again (attempt {self.retryServicePlayCount}).")  # Use timer to give the stream server the time to deallocate the tuner.
 						self.retryServicePlayTimer = eTimer()
-						self.retryServicePlayTimer.callback.append(boundFunction(self.playService, ref, checkParentalControl, forceRestart, adjust))
+						self.retryServicePlayTimer.callback.append(retryPlayService)
 						self.retryServicePlayTimer.start(500, True)
 						self.retryServicePlayCount += 1
 					elif self.retryServicePlayCount > 20:
@@ -640,9 +658,7 @@ class Navigation:
 	def serviceHook(self, ref):
 		wrappererror = None
 		nref = ref
-		if config.usage.remote_fallback_enabled.value and BoxInfo.getItem("FCCactive"):
-			return AddPopup(_("Fallback tuner and FCC activated. Activate only one function."), type=MessageBox.TYPE_ERROR, timeout=10)
-		elif hasattr(nref, "getPath"):
+		if hasattr(nref, "getPath"):
 			for p in plugins.getPlugins(PluginDescriptor.WHERE_PLAYSERVICE):
 				(newurl, errormsg) = p(service=nref)
 				if errormsg:
@@ -652,7 +668,7 @@ class Navigation:
 					nref.setAlternativeUrl(newurl)
 					break
 			if wrappererror:
-				AddPopup(text=wrappererror, type=MessageBox.TYPE_ERROR, timeout=5, id="channelzapwrapper")
+				Toast.instance.showToast(text=wrappererror, toastType=Toast.TYPE_ERROR, timeout=5, replaceId="channelzapwrapper")
 		return nref, wrappererror
 
 	def getCurrentlyPlayingServiceReference(self):
@@ -703,6 +719,16 @@ class Navigation:
 		if ref:
 			if ref.flags & eServiceReference.isGroup:
 				ref = getBestPlayableServiceReference(ref, eServiceReference(), simulate)
+			handler = getattr(self, "ipToSAT", None)
+			if simulate and handler is None:
+				# Session handlers start after Navigation loads the saved timers.
+				handler = getattr(modules.get("Plugins.Extensions.IPToSAT.plugin"), "IPToSAT", None)
+			if simulate and hasattr(handler, "resolveRecordingReference"):
+				try:
+					ref = handler.resolveRecordingReference(ref)
+				except (OSError, ValueError):
+					print("[Navigation] IPToSAT could not resolve the simulated recording service.")
+					return None
 			if not simulate and ref and ref.getPath().startswith("dvbi://") and getDVBIServiceAvailability(ref):
 				ref = getDVBIPlaybackService(ref, eServiceReference())
 				if ref is None:
@@ -819,6 +845,7 @@ class Navigation:
 	def stopService(self):
 		self.cancelDVBIFailure()
 		self.cancelStreamRetry()
+		self.cancelServiceRetry()
 		self.isCurrentServiceDVBI = False
 		if self.pnav:
 			self.pnav.stopService()
@@ -833,6 +860,7 @@ class Navigation:
 	def shutdown(self):
 		self.cancelDVBIFailure()
 		self.cancelStreamRetry()
+		self.cancelServiceRetry()
 		self.RecordTimer.shutdown()
 		self.Scheduler.shutdown()
 		self.ServiceHandler = None

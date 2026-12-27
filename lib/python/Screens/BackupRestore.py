@@ -68,7 +68,7 @@ class BackupScreen(ConfigListScreen, Screen):
 		self.backuppath = getBackupPath()  # Used in ImageWizard
 		ConfigListScreen.__init__(self, self.list)  # Used in ImageWizard
 		if runBackup:
-			self.callLater(self.doBackup)
+			self.onFirstExecBegin.append(self.doBackup)
 
 	def doBackup(self):
 		def backuplocationCB(path):
@@ -346,15 +346,13 @@ class RestoreMenu(Screen):
 		self.checkSummary()
 
 	def fill_list(self):
-		self.flist = []
 		self.path = getBackupPath()
-		if not exists(self.path):
-			makedirs(self.path)
-		for file in listdir(self.path):
-			if file.endswith(".tar.gz"):
-				self.flist.append(file)
-				self.entry = True
-		self.flist.sort(reverse=True)
+		try:
+			self.flist = sorted([x for x in listdir(self.path) if x.endswith(".tar.gz")], reverse=True)
+		except OSError as err:
+			self.flist = []
+			print(f"[BackupRestore] Error {err.errno}: Unable to read backup directory '{self.path}'!  ({err.strerror})")
+		self.entry = bool(self.flist)
 		self["filelist"].l.setList(self.flist)
 
 	def KeyOk(self):
@@ -686,17 +684,18 @@ class RestorePlugins(Screen):
 					else:
 						pluginlist.append(x[0])
 
+		opkgInstall = "opkg --continue-on-error install "  # Some packages may not exist any more, install the others.
 		cmdList = ["opkg update"]
 		if pluginlistfirst:
-			cmdList.append("opkg install " + " ".join(pluginlistfirst))
+			cmdList.append(opkgInstall + " ".join(pluginlistfirst))
 			cmdList.append("opkg update")
 		if myipklistfirst:
-			cmdList.append("opkg install " + " ".join(myipklistfirst))
+			cmdList.append(opkgInstall + " ".join(myipklistfirst))
 			cmdList.append("opkg update")
 		if myipklist:
-			cmdList.append("opkg install " + " ".join(myipklist))
+			cmdList.append(opkgInstall + " ".join(myipklist))
 		if pluginlist:
-			cmdList.append("opkg install " + " ".join(pluginlist))
+			cmdList.append(opkgInstall + " ".join(pluginlist))
 		if self.removelist:
 			cmdList.append("opkg --autoremove --force-depends remove " + " ".join(self.removelist))
 		if cmdList:

@@ -1,10 +1,12 @@
 #include "filepush.h"
 #include <lib/base/eerror.h>
 #include <lib/base/esimpleconfig.h>
+#include <algorithm>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
 #include <poll.h>
+#include <time.h>
 
 //#define SHOW_WRITE_TIME
 
@@ -66,6 +68,10 @@ void eFilePushThread::thread()
 	setIoPrio(prio_class, prio);
 	eDebug("[eFilePushThread] START thread");
 	bool sourceReady = !m_source->isStream();
+	int terminalEvent = -1;
+	/* Whole blocks from the start of the buffer, which holds whole blocks
+	 * of the source, so no TS packet is split between two writes. */
+	const int write_chunk = std::max<int>(1, MAX_DVR_WRITE / m_blocksize) * m_blocksize;
 
 	do
 	{
@@ -158,6 +164,10 @@ void eFilePushThread::thread()
 				}
 				if (errno == EINTR || errno == EBUSY || errno == EAGAIN)
 					continue;
+				if (m_flags & FLAGBIT_CI_FILE) {
+					terminalEvent = evtReadError;
+					break;
+				}
 				if (errno == EOVERFLOW)
 				{
 					eWarning("[eFilePushThread] OVERFLOW while playback?");
@@ -173,6 +183,11 @@ void eFilePushThread::thread()
 
 			if (buf_end == 0 || m_sof == 1)
 			{
+				if ((m_flags & FLAGBIT_CI_FILE) && !m_sof) {
+					// Flush the last hardware FIFO block before the recorder closes.
+					terminalEvent = fsync(m_fd_dest) < 0 ? evtWriteError : evtEOF;
+					break;
+				}
 				/* on EOF, try COMMITting once. */
 				if (m_send_pvr_commit)
 				{
@@ -246,19 +261,22 @@ void eFilePushThread::thread()
 			{
 				/* Write data to mux */
 				int buf_start = 0;
+				int nomem_count = 0;
 				filterRecordData(m_buffer, buf_end);
 				while ((buf_start != buf_end) && !m_stop)
 				{
-					int w = write(m_fd_dest, m_buffer + buf_start, buf_end - buf_start);
+					int w = write(m_fd_dest, m_buffer + buf_start, std::min(buf_end - buf_start, write_chunk));
 
 					if (w <= 0)
 					{
 						/* Check m_stop after interrupted syscall. */
 						if (m_stop)
 						{
+#ifndef GTX_DVB_AV
 							w = 0;
 							buf_start = 0;
 							buf_end = 0;
+#endif
 							break;
 						}
 						if (w < 0 && (errno == EINTR || errno == EAGAIN || errno == EBUSY))
@@ -274,21 +292,45 @@ void eFilePushThread::thread()
 #endif
 							continue;
 						}
+						/* Wait for the kernel to free memory, give up after 1 s. */
+						if (w < 0 && errno == ENOMEM && nomem_count < 100)
+						{
+							nomem_count++;
+							const timespec delay = {0, 10000000};
+							nanosleep(&delay, nullptr);
+							continue;
+						}
 						eDebug("[eFilePushThread] write: %m");
-						sendEvent(evtWriteError);
+						if (m_flags & FLAGBIT_CI_FILE)
+							terminalEvent = evtWriteError;
+						else
+							sendEvent(evtWriteError);
 						break;
 					}
 					buf_start += w;
+					nomem_count = 0;
 				}
 
+#ifdef GTX_DVB_AV
+				/* Resume at the first packet not delivered before a file pause. */
+				if (m_stop == 2)
+					buf_end = buf_start;
+#endif
+				if (terminalEvent >= 0)
+					break;
 				eofcount = 0;
+				// Count consecutive empty reads, not timeouts accumulated across
+				// successful writes at a growing timeshift buffer's live edge.
+				if (poll_timeout_count >= 20)
+					eTrace("[eFilePushThread] Source data resumed: offset=%lld, eofPolls=%d, flags=%d", (long long)m_current_position, poll_timeout_count, m_flags);
+				poll_timeout_count = 0;
 				m_current_position += buf_end;
 				bytes_read += buf_end;
 				if (m_sg)
 					current_span_remaining -= buf_end;
 			}
 		}
-		sendEvent(evtStopped);
+		sendEvent(terminalEvent >= 0 ? terminalEvent : evtStopped);
 
 		{ /* mutex lock scope */
 			eSingleLocker lock(m_run_mutex);
@@ -299,11 +341,13 @@ void eFilePushThread::thread()
 				eDebug("[eFilePushThread] PAUSED");
 				m_run_cond.wait(m_run_mutex);
 			}
-			if (m_stop == 0)
+			if (m_stop == 0 && terminalEvent < 0)
 				m_run_state = 1;
 		}
 
-	} while (m_stop == 0);
+	/* A new pause() right after resume() leaves m_stop at 2 here: go round once more and
+	 * acknowledge it. Leaving the thread would let pause() wait forever. */
+	} while (m_stop != 1 && terminalEvent < 0);
 	eDebug("[eFilePushThread] STOP");
 }
 
@@ -454,13 +498,19 @@ int eFilePushThreadRecorder::writeBuffer()
 	size_t length = m_buffer_fill;
 	unsigned char tail[192];
 	size_t remainder = 0;
-	if (m_serviceFilter.active())
+	// Retain an incomplete TS packet across reads, including buffer rotation
+	// by asynchronous writes. A packet split over two writes reaches the
+	// recording, the stream and the descrambler as a sync loss, so pass on
+	// whole packets only and prepend the stub to the next buffer.
+	if (m_packetSize > 0 && static_cast<size_t>(m_packetSize) <= sizeof(tail))
 	{
-		// Retain an incomplete TS packet across reads, including buffer rotation
-		// by asynchronous writes. Never feed the same bytes to the filter twice.
 		remainder = length % m_packetSize;
 		length -= remainder;
 		memcpy(tail, m_buffer + length, remainder);
+	}
+	if (m_serviceFilter.active())
+	{
+		// Never feed the same bytes to the filter twice.
 		m_serviceFilter.process(m_buffer + m_filteredBytes, length - m_filteredBytes, m_packetSize);
 		m_filteredBytes = length;
 	}
@@ -640,13 +690,13 @@ void eFilePushThreadRecorder::thread()
 	hasStarted();
 #endif
 
-	if (m_protocol == _PROTO_RTSP_TCP)
-	{
-		int flags = fcntl(m_fd_source, F_GETFL, 0);
-		flags |= O_NONBLOCK;
-		if (fcntl(m_fd_source, F_SETFL, flags) == -1)
-			eDebug("[eFilePushThreadRecorder] failed setting DMX handle %d in non-blocking mode, error %d: %s", m_fd_source, errno, strerror(errno));
-	}
+	/* Some demux drivers block in read() until the whole buffer is filled,
+	 * which delays live data by several hundred ms at low bitrates.
+	 * Non-blocking reads after poll() return what is available. */
+	int flags = fcntl(m_fd_source, F_GETFL, 0);
+	flags |= O_NONBLOCK;
+	if (fcntl(m_fd_source, F_SETFL, flags) == -1)
+		eDebug("[eFilePushThreadRecorder] failed setting DMX handle %d in non-blocking mode, error %d: %s", m_fd_source, errno, strerror(errno));
 
 	m_buffer_fill = 0;
 	m_filteredBytes = 0;
@@ -772,8 +822,9 @@ void eFilePushThreadRecorder::thread()
 	/* Flush remaining data. */
 	if (m_buffer_fill > 0 && !_writeError)
 	{
-		int result = writeBuffer();
-		if (result < 0 || (result == 0 && (!m_serviceFilter.active() || m_buffer_fill >= static_cast<size_t>(m_packetSize))))
+		// A write of 0 is only an error while a whole packet is still waiting:
+		// the stub left over from packet alignment cannot be written at all.
+		if (int result = writeBuffer(); result < 0 || (result == 0 && m_buffer_fill >= static_cast<size_t>(m_packetSize)))
 			_setWriteError(result < 0 ? errno : EIO);
 		m_buffer_fill = 0;
 	}

@@ -317,6 +317,7 @@ LanguageCodes["por"] = LanguageCodes["pt"] = ("Portuguese", "Romance")
 LanguageCodes["pra"] = ("Prakrit languages", "")
 LanguageCodes["pro"] = ("Provençal, Old (to 1500)", "")
 LanguageCodes["pus"] = LanguageCodes["ps"] = ("Pushto", "Iranian")
+LanguageCodes["qaa"] = ("Original language", "")  # DVB convention for this private-use code.
 LanguageCodes["que"] = LanguageCodes["qu"] = ("Quechua", "Amerindian")
 LanguageCodes["raj"] = ("Rajasthani", "")
 LanguageCodes["rap"] = ("Rapanui", "")
@@ -494,7 +495,7 @@ class ISO639Language:
 		string = string.lower()
 		language = "Undetermined"
 		for word in ("stereo", "audio", "description", "2ch", "dolby digital", "2.0"):
-			string = word.replace("").strip()
+			string = string.replace(word, "").strip()
 		if len(string) == 2 and string in self.name_by_shortid:
 			language = self.name_by_shortid[string]
 		elif len(string) == 3 and string in self.name_and_shortid_by_longid:

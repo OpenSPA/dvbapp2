@@ -24,13 +24,23 @@ class VFDSymbolsUpdater:
 		self.ledConfig = self.findProcFiles()
 		self.recMode, self.recPath = self.getRecModes()
 		self.onClose = []  # This is needed for ServiceEventTracker
-		self.__event_tracker = ServiceEventTracker(screen=self, eventmap={
-			iPlayableService.evUpdatedInfo: self.evUpdatedInfo,
-		})
+		eventMap = {iPlayableService.evUpdatedInfo: self.evUpdatedInfo}
+		if BoxInfo.getItem("GTMediaCombo"):
+			self.tunerSymbol = None
+			self.tunerLedPrefix = "gtcombo" if BOX_TYPE == "gtcombo" else "gtx"
+			eventMap[iPlayableService.evEnd] = self.setTunerSymbol
+			if BOX_TYPE == "gtcombo":
+				for symbol in ("iptv", "dvbs2"):
+					fileWriteLine(join("/sys/class/leds", f"gtcombo::{symbol}", "brightness"), "0", source=MODULE_NAME)
+				eventMap[iPlayableService.evStart] = self.evUpdatedInfo
+		self.__event_tracker = ServiceEventTracker(screen=self, eventmap=eventMap)
 		self.pollTime = getVFDSymbolsPoll()  # In seconds.
-		self.timer = eTimer()
-		self.timer.callback.append(self.updateSymbols)
-		self.timer.startLongTimer(0)
+		if self.pollTime:
+			self.timer = eTimer()
+			self.timer.callback.append(self.updateSymbols)
+			self.timer.startLongTimer(0)
+		if BOX_TYPE == "gtcombo":
+			self.evUpdatedInfo()
 
 	def findProcFiles(self):
 		ledConfig = {}
@@ -44,7 +54,7 @@ class VFDSymbolsUpdater:
 		if exists("/proc/stb/lcd/symbol_circle"):
 			mode = 1
 			path = "/proc/stb/lcd/symbol_circle"
-		elif BOX_TYPE in ("alphatriple", "sf3038") and exists("/proc/stb/lcd/symbol_recording"):
+		elif BOX_TYPE in ("alphatriple", "gtxcombo", "sf3038") and exists("/proc/stb/lcd/symbol_recording"):
 			mode = 2
 			path = "/proc/stb/lcd/symbol_recording"
 		elif MODEL == "u41" and exists("/proc/stb/lcd/symbol_pvr2"):
@@ -68,7 +78,7 @@ class VFDSymbolsUpdater:
 		elif exists("/proc/stb/lcd/symbol_recording") and exists("/proc/stb/lcd/symbol_record_1") and exists("/proc/stb/lcd/symbol_record_2"):
 			mode = 7
 			path = ""
-		elif MODEL in ("h7", "h17") and exists("/proc/stb/power/vfd"):
+		elif BoxInfo.getItem("DisplayRecordingBlink"):
 			mode = 8
 			path = "/proc/stb/power/vfd"
 		else:
@@ -76,8 +86,30 @@ class VFDSymbolsUpdater:
 			path = ""
 		return mode, path
 
+	def setTunerSymbol(self, symbol=None):
+		if self.tunerSymbol != symbol:
+			if self.tunerSymbol:
+				fileWriteLine(join("/sys/class/leds", f"{self.tunerLedPrefix}::{self.tunerSymbol}", "brightness"), "0", source=MODULE_NAME)
+			if symbol:
+				fileWriteLine(join("/sys/class/leds", f"{self.tunerLedPrefix}::{symbol}", "brightness"), "1", source=MODULE_NAME)
+			self.tunerSymbol = symbol
+
 	def evUpdatedInfo(self):
 		self.service = self.session.nav.getCurrentService()
+		if BoxInfo.getItem("GTMediaCombo"):
+			info = self.service and self.service.info()
+			transponder = info and info.getInfoObject(iServiceInformation.sTransponderData)
+			tunerType = transponder.get("tuner_type") if isinstance(transponder, dict) else None
+			if BOX_TYPE == "gtcombo":
+				symbol = None
+				reference = self.session.nav.getCurrentlyPlayingServiceReference()
+				if self.session.nav.isCurrentServiceIPTV():
+					symbol = "iptv"
+				elif reference and not reference.getPath() and tunerType == "DVB-S":
+					symbol = "dvbs2"
+				self.setTunerSymbol(symbol)
+			else:
+				self.setTunerSymbol({"ATSC": "atsc", "DVB-C": "cable", "DVB-T": "dvbt2", "ISDB-T": "isdb", "DVB-S": "dvbs2"}.get(tunerType))
 		if MODEL == "u41":
 			self.setAudio()
 			self.setCrypted()
@@ -96,6 +128,9 @@ class VFDSymbolsUpdater:
 		def jobTask():
 			self.setRecording()
 			self.setPlaySymbol()
+			if BOX_TYPE == "allwinnerh616":
+				self.setPauseSymbol()
+				self.setTimer()
 			self.timer.startLongTimer(self.pollTime)
 
 		threads.deferToThread(jobTask)
@@ -138,12 +173,19 @@ class VFDSymbolsUpdater:
 	def setPauseSymbol(self):
 		path = self.ledConfig.get("symbol_pause")
 		if path:
-			fileWriteLine(path, "0" if BoxInfo.getItem("StatePlayPause") else "1", source=MODULE_NAME)
+			if BOX_TYPE == "allwinnerh616":  # Lit while a playback is paused.
+				paused = BoxInfo.getItem("SeekStatePlay") and BoxInfo.getItem("StatePlayPause")
+				fileWriteLine(path, "1" if paused else "0", source=MODULE_NAME)
+			else:
+				fileWriteLine(path, "0" if BoxInfo.getItem("StatePlayPause") else "1", source=MODULE_NAME)
 
 	def setPlaySymbol(self):
 		path = self.ledConfig.get("symbol_play")
 		if path:
-			fileWriteLine(path, "1" if BoxInfo.getItem("SeekStatePlay") else "0", source=MODULE_NAME)
+			playing = BoxInfo.getItem("SeekStatePlay")
+			if BOX_TYPE == "allwinnerh616":  # Play or Pause, not both.
+				playing = playing and not BoxInfo.getItem("StatePlayPause")
+			fileWriteLine(path, "1" if playing else "0", source=MODULE_NAME)
 
 	def setPowerSymbol(self):
 		path = self.ledConfig.get("symbol_power", None)
@@ -174,7 +216,7 @@ class VFDSymbolsUpdater:
 						value = "0"
 					if value:
 						fileWriteLine(self.recPath, value, source=MODULE_NAME)
-				case 4 | 8:
+				case 4:
 					self.blink = not self.blink
 					value = ""
 					if recordings:
@@ -222,6 +264,13 @@ class VFDSymbolsUpdater:
 						fileWriteLine("/proc/stb/lcd/symbol_recording", "0", source=MODULE_NAME)
 						fileWriteLine("/proc/stb/lcd/symbol_record_1", "0", source=MODULE_NAME)
 						fileWriteLine("/proc/stb/lcd/symbol_record_2", "0", source=MODULE_NAME)
+				case 8:
+					if not config.lcd.power.value:
+						self.blink = False
+					elif self.blink or (recordings and config.lcd.blinkDuringRecording.value):
+						# Restore power after an off phase even if recording or blinking has stopped.
+						if fileWriteLine(self.recPath, "1" if self.blink else "0", source=MODULE_NAME):
+							self.blink = not self.blink
 
 	def setResolution(self):
 		path = self.ledConfig.get("symbol_hd")

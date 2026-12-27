@@ -449,6 +449,8 @@ class SecConfigure:
 						print(f"[NimManager] Add '{user_sat[0]}' to '{lnb}'.")
 						lnbSat[lnb].append(user_sat[0])
 		for x in self.NimManager.satList:
+			if x[0] not in advanced.sat:  # Satellite list was reloaded, new satellites are not configured until restart.
+				continue
 			lnb = int(advanced.sat[x[0]].lnb.value)
 			if lnb != 0:
 				print(f"[NimManager] Add '{x[0]}' to '{lnb}'.")
@@ -1208,6 +1210,10 @@ class NimManager:
 				self.satList.append((sat_pos, satDict.get(sat_pos).get("name"), satDict.get(sat_pos).get("flags")))
 			return True
 
+		self.satList.clear()
+		self.cablesList.clear()
+		self.terrestrialsList.clear()
+		self.atscList.clear()
 		self.satellites = {}
 		self.transponders = {}
 		self.transponderscable = {}
@@ -1403,7 +1409,7 @@ class NimManager:
 			slot.inputGroupSlots = ()
 			if slot.frontend_id is None or slot.isFBCTuner() or not all(slot.canBeCompatible(x) for x in ("DVB-S", "DVB-C", "DVB-T")):
 				continue
-			fixedCombo = machine in ("dreamone", "dreamtwo") and slot.description == "Si2169D"
+			fixedCombo = BoxInfo.getItem("DreamOneTwo") and slot.description == "Si2169D"
 			plugInTriple = machine in ("dm900", "dm920", "dm820", "dm7080") and slot.description == "Si2169C"
 			name = slot.input_name or ""
 			if not (fixedCombo or plugInTriple) or len(name) != 2 or name[1] not in "12":

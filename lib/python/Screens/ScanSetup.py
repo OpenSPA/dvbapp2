@@ -71,20 +71,16 @@ def getInitialCableTransponderList(tlist, nim):
 			tlist.append(parm)
 
 
-def getInitialTerrestrialTransponderList(tlist, region, skip_t2=False):
+def getInitialTerrestrialTransponderList(tlist, region, tsystem=eDVBFrontendParametersTerrestrial.System_DVB_T_T2):
 	list = nimmanager.getTranspondersTerrestrial(region)
-
-	#self.transponders[self.parsedTer].append((2,freq,bw,const,crh,crl,guard,transm,hierarchy,inv))
-
-	#def buildTerTransponder(frequency, inversion = 2, bandwidth = 3, fechigh = 6, feclow = 6,
-				#modulation = 2, transmission = 2, guard = 4, hierarchy = 4):
-
 	for x in list:
 		if x[0] == 2:  # TERRESTRIAL
-			if skip_t2 and x[10] == eDVBFrontendParametersTerrestrial.System_DVB_T2:
-				# Should be searching on TerrestrialTransponderSearchSupport.
+			if tsystem == eDVBFrontendParametersTerrestrial.System_DVB_T_T2:
+				parm = buildTerTransponder(x[1], x[9], x[2], x[4], x[5], x[3], x[7], x[6], x[8], x[10], x[11])
+			elif x[10] == eDVBFrontendParametersTerrestrial.System_DVB_T_T2 or x[10] == tsystem:
+				parm = buildTerTransponder(x[1], x[9], x[2], x[4], x[5], x[3], x[7], x[6], x[8], tsystem, x[11])
+			else:
 				continue
-			parm = buildTerTransponder(x[1], x[9], x[2], x[4], x[5], x[3], x[7], x[6], x[8], x[10], x[11])
 			tlist.append(parm)
 
 
@@ -435,6 +431,8 @@ class TerrestrialTransponderSearchSupport:
 		self.terrestrialTransponderSearchFinished()
 
 	def terrestrialTransponderSearchClosed(self, retval):
+		if retval:
+			print("[ScanSetup] Terrestrial transponder search command exited with status", retval)
 		self.setTerrestrialTransponderData()
 		opt = self.terrestrialTransponderGetOpt()
 		if opt is None:
@@ -457,7 +455,9 @@ class TerrestrialTransponderSearchSupport:
 			if data[0] == 'OK':
 				# DVB-T : OK frequency bandwidth delivery system -1
 				# DVB-T2 : OK frequency bandwidth delivery system number_of_plp plp_id0:plp_type0
-				if data[3] == 1:  # DVB-T
+				if len(data) < 6:  # Some utilities report an incorrect system value for DVB-T.
+					if hasattr(self, "scan_ter") and self.scan_ter.system.value == eDVBFrontendParametersTerrestrial.System_DVB_T2:
+						return
 					parm = eDVBFrontendParametersTerrestrial()
 					parm.frequency = int(data[1])
 					parm.bandwidth = int(data[2])
@@ -472,6 +472,8 @@ class TerrestrialTransponderSearchSupport:
 					parm.plp_id = 0
 					self.__tlist.append(parm)
 				else:
+					if hasattr(self, "scan_ter") and self.scan_ter.system.value == eDVBFrontendParametersTerrestrial.System_DVB_T:
+						return
 					plp_list = data[5:]
 					plp_num = int(data[4])
 					if len(plp_list) > plp_num:
@@ -482,7 +484,7 @@ class TerrestrialTransponderSearchSupport:
 							continue
 						parm = eDVBFrontendParametersTerrestrial()
 						parm.frequency = int(data[1])
-						parm.bandwidth = self.terrestrialTransponderconvBandwidth_P(int(data[2]))
+						parm.bandwidth = int(data[2])
 						parm.inversion = parm.Inversion_Unknown
 						parm.code_rate_HP = parm.FEC_Auto
 						parm.code_rate_LP = parm.FEC_Auto
@@ -506,31 +508,9 @@ class TerrestrialTransponderSearchSupport:
 		for x in tpList:
 			if x[0] == 2:  # TERRESTRIAL
 				freq = x[1]  # frequency
-				bandWidth = self.terrestrialTransponderConvBandwidth_I(x[2])  # bandWidth
+				bandWidth = x[2] or 8000000  # bandWidth in Hz
 				parm = (freq, bandWidth)
 				searchList.append(parm)
-
-	def terrestrialTransponderConvBandwidth_I(self, _bandWidth):
-		bandWidth = {
-			eDVBFrontendParametersTerrestrial.Bandwidth_8MHz: 8000000,
-			eDVBFrontendParametersTerrestrial.Bandwidth_7MHz: 7000000,
-			eDVBFrontendParametersTerrestrial.Bandwidth_6MHz: 6000000,
-			eDVBFrontendParametersTerrestrial.Bandwidth_5MHz: 5000000,
-			eDVBFrontendParametersTerrestrial.Bandwidth_1_712MHz: 1712000,
-			eDVBFrontendParametersTerrestrial.Bandwidth_10MHz: 10000000,
-		}.get(_bandWidth, 8000000)
-		return bandWidth
-
-	def terrestrialTransponderconvBandwidth_P(self, _bandWidth):
-		bandWidth = {
-			8000000: eDVBFrontendParametersTerrestrial.Bandwidth_8MHz,
-			7000000: eDVBFrontendParametersTerrestrial.Bandwidth_7MHz,
-			6000000: eDVBFrontendParametersTerrestrial.Bandwidth_6MHz,
-			5000000: eDVBFrontendParametersTerrestrial.Bandwidth_5MHz,
-			1712000: eDVBFrontendParametersTerrestrial.Bandwidth_1_712MHz,
-			10000000: eDVBFrontendParametersTerrestrial.Bandwidth_10MHz,
-		}.get(_bandWidth, eDVBFrontendParametersTerrestrial.Bandwidth_8MHz)
-		return bandWidth
 
 	def terrestrialTransponderGetOpt(self):
 		if len(self.terrestrial_search_list) > 0:
@@ -569,6 +549,8 @@ class TerrestrialTransponderSearchSupport:
 					self.session.pipshown = False
 					del self.session.pip
 				if not self.tryGetRawFrontend(nim_idx, "DVB-T"):
+					print("[ScanSetup] Unable to allocate frontend for terrestrial transponder search", nim_idx)
+					self.setTerrestrialTransponderSearchResult(None)
 					self.terrestrialTransponderSearchFinished()
 					return
 		self.__tlist = []
@@ -880,7 +862,9 @@ class ScanSetup(ConfigListScreen, Screen, CableTransponderSearchSupport, Terrest
 				else:
 					self.scan_ter.system.value = eDVBFrontendParametersTerrestrial.System_DVB_T
 				if self.ter_channel_input and self.scan_input_as.value == "channel":
-					self.scan_ter.frequency.floatint = channel2frequency(self.scan_ter.channel.value, self.ter_tnumber) // 1000
+					frequency = channel2frequency(self.scan_ter.channel.value, self.ter_tnumber)
+					if frequency:
+						self.scan_ter.frequency.floatint = frequency // 1000
 					self.list.append((_("Channel"), self.scan_ter.channel))
 				else:
 					channel = getChannelNumber(self.scan_ter.frequency.floatint * 1000, self.ter_tnumber)
@@ -897,13 +881,16 @@ class ScanSetup(ConfigListScreen, Screen, CableTransponderSearchSupport, Terrest
 				self.list.append((_("Hierarchy info"), self.scan_ter.hierarchy))
 				if self.scan_ter.system.value == eDVBFrontendParametersTerrestrial.System_DVB_T2:
 					self.list.append((_('PLP ID'), self.scan_ter.plp_id))
-			elif self.scan_typeterrestrial.value == "predefined_transponder":
+			elif self.scan_typeterrestrial.value in ("predefined_transponder", "multi_transponder"):
 				self.TerrestrialRegion = self.terrestrial_nims_regions[index_to_scan]
 				self.TerrestrialRegionEntry = (_('Region'), self.TerrestrialRegion)
 				self.list.append(self.TerrestrialRegionEntry)
-				self.predefinedTerrTranspondersList()
-				self.list.append((_('Transponder'), self.TerrestrialTransponders))
-				self.TerrestrialTransponders.value = self.TerrestrialTransponders.value
+				if self.scan_typeterrestrial.value == "predefined_transponder":
+					self.predefinedTerrTranspondersList()
+					self.list.append((_('Transponder'), self.TerrestrialTransponders))
+					self.TerrestrialTransponders.value = self.TerrestrialTransponders.value
+				else:
+					self.multiTerrTranspondersList()
 			elif self.scan_typeterrestrial.value == "complete":
 				self.TerrestrialRegion = self.terrestrial_nims_regions[index_to_scan]
 				self.TerrestrialRegionEntry = (_('Region'), self.TerrestrialRegion)
@@ -1003,6 +990,7 @@ class ScanSetup(ConfigListScreen, Screen, CableTransponderSearchSupport, Terrest
 				pass
 
 	def createConfig(self):
+		self.multiTerrSelection = {}
 		self.service = self.session.nav.getCurrentService()
 		self.feinfo = None
 		self.networkid = 0
@@ -1373,7 +1361,7 @@ class ScanSetup(ConfigListScreen, Screen, CableTransponderSearchSupport, Terrest
 		self.last_scan_typecable = "single_transponder"
 		# A tuner change can leave a provider transponder selected for a steps/bands tuner.
 		self.cable_toggle = {"single_transponder": "complete", "complete": "single_transponder", "predefined_transponder": "single_transponder"}
-		self.scan_typeterrestrial = ConfigSelection(default=defaultTerrSearchType, choices=[("single_transponder", _("User defined transponder")), ("predefined_transponder", _("Predefined transponder")), ("complete", _("Complete"))])
+		self.scan_typeterrestrial = ConfigSelection(default=defaultTerrSearchType, choices=[("single_transponder", _("User defined transponder")), ("predefined_transponder", _("Predefined transponder")), ("multi_transponder", _("Multiple transponders")), ("complete", _("Complete"))])
 		self.scan_typeatsc = ConfigSelection(default=defaultATSCSearchType, choices=[("single_transponder", _("User defined transponder")), ("predefined_transponder", _("Predefined transponder")), ("complete", _("Complete"))])
 		self.scan_input_as = ConfigSelection(default="channel", choices=[("frequency", _("Frequency")), ("channel", _("Channel"))])
 		self.scan_clearallservices = ConfigSelection(default="no", choices=[("no", _("No")), ("yes", _("Yes")), ("yes_hold_feeds", _("yes (keep feeds)"))])
@@ -1614,7 +1602,11 @@ class ScanSetup(ConfigListScreen, Screen, CableTransponderSearchSupport, Terrest
 		elif nim.isCompatible("DVB-T"):
 			if self.scan_typeterrestrial.value == "single_transponder":
 				if self.scan_input_as.value == "channel":
-					frequency = int(channel2frequency(self.scan_ter.channel.value, self.ter_tnumber))
+					frequency = channel2frequency(self.scan_ter.channel.value, self.ter_tnumber)
+					if not frequency:
+						self.session.open(MessageBox, _("Channel %d is not a valid channel!") % self.scan_ter.channel.value, MessageBox.TYPE_ERROR)
+						return
+					frequency = int(frequency)
 				else:
 					frequency = self.scan_ter.frequency.floatint * 1000
 				self.addTerTransponder(tlist,
@@ -1638,17 +1630,18 @@ class ScanSetup(ConfigListScreen, Screen, CableTransponderSearchSupport, Terrest
 						tp = tps[self.TerrestrialTransponders.index]
 						tlist.append(buildTerTransponder(tp[1], tp[9], tp[2], tp[4], tp[5], tp[3], tp[7], tp[6], tp[8], tp[10], tp[11]))
 				removeAll = False
+			elif self.scan_typeterrestrial.value == "multi_transponder":
+				for tp, sel in self.multiscanlist:
+					if sel.value:
+						tlist.append(buildTerTransponder(tp[1], tp[9], tp[2], tp[4], tp[5], tp[3], tp[7], tp[6], tp[8], tp[10], tp[11]))
+				removeAll = False
 			elif self.scan_typeterrestrial.value == "complete":
-				skip_t2 = False
 				if BoxInfo.getItem("displaybrand") in ('Vu+',):
-					skip_t2 = True
 					if nim.canBeCompatible("DVB-T2"):
 						scan_util = len(self.terrestrialTransponderGetCmd(nim.slot)) and True or False
 						if scan_util:
 							action = SEARCH_TERRESTRIAL2_TRANSPONDERS
-						else:
-							skip_t2 = False
-				getInitialTerrestrialTransponderList(tlist, self.TerrestrialRegion.value, skip_t2)
+				getInitialTerrestrialTransponderList(tlist, self.TerrestrialRegion.value, int(self.scan_ter.system.value))
 
 		elif nim.isCompatible("ATSC"):
 			if self.scan_typeatsc.value == "single_transponder":
@@ -1696,7 +1689,7 @@ class ScanSetup(ConfigListScreen, Screen, CableTransponderSearchSupport, Terrest
 			self.flags = flags
 			self.feid = index_to_scan
 			self.tlist = tlist
-			self.startTerrestrialTransponderSearch(self.feid, nimmanager.getTerrestrialDescription(self.feid))
+			self.startTerrestrialTransponderSearch(self.feid, self.TerrestrialRegion.value)
 
 	def setCableTransponderSearchResult(self, tlist):
 		self.tlist = tlist
@@ -1708,7 +1701,9 @@ class ScanSetup(ConfigListScreen, Screen, CableTransponderSearchSupport, Terrest
 			self.startScan(self.tlist, self.flags, self.feid)
 
 	def setTerrestrialTransponderSearchResult(self, tlist):
-		if tlist is not None:
+		if tlist is None:
+			self.tlist = None
+		else:
 			self.tlist.extend(tlist)
 
 	def terrestrialTransponderSearchFinished(self):
@@ -1804,6 +1799,22 @@ class ScanSetup(ConfigListScreen, Screen, CableTransponderSearchSupport, Terrest
 		else:
 			self.TerrestrialTransponders.setChoices(choices=list, default=default)
 		return default
+
+	def multiTerrTranspondersList(self):
+		index_to_scan = int(self.scan_nims.value)
+		channels = supportedChannels(index_to_scan)
+		region = self.terrestrial_nims_regions[index_to_scan].value
+		indent = "  "
+		for tp in nimmanager.getTranspondersTerrestrial(region):
+			if tp[0] == 2:  # TERRESTRIAL
+				channel = ''
+				if channels:
+					channel = _(' (Channel %s)') % (getChannelNumber(tp[1], index_to_scan))
+				if tp[1] not in self.multiTerrSelection:
+					self.multiTerrSelection[tp[1]] = ConfigEnableDisable(default=False)
+				sel = self.multiTerrSelection[tp[1]]
+				self.list.append(("%s%s MHz%s" % (indent, tp[1] // 1000000, channel), sel))
+				self.multiscanlist.append((tp, sel))
 
 	def compareTerrTransponders(self, tp, compare):
 		frequencyTolerance = 1000000  # 1 MHz
@@ -2128,16 +2139,12 @@ class ScanSimple(ConfigListScreen, Screen, CableTransponderSearchSupport, Terres
 						action = SEARCH_CABLE_TRANSPONDERS
 						networkid = config.Nims[nim.slot].dvbc.scan_networkid.value
 				elif n.nim_type == "DVB-T":
-					skip_t2 = False
 					if BoxInfo.getItem("displaybrand") in ('Vu+',):
-						skip_t2 = True
 						if nim.canBeCompatible("DVB-T2"):
 							scan_util = len(self.terrestrialTransponderGetCmd(nim.slot)) and True or False
 							if scan_util:
 								action = SEARCH_TERRESTRIAL2_TRANSPONDERS
-							else:
-								skip_t2 = False
-					getInitialTerrestrialTransponderList(tlist, n.network, skip_t2)
+					getInitialTerrestrialTransponderList(tlist, n.network)
 				elif n.nim_type == "ATSC":
 					getInitialATSCTransponderList(tlist, nim.slot)
 				else:
@@ -2204,7 +2211,6 @@ class ScanSimple(ConfigListScreen, Screen, CableTransponderSearchSupport, Terres
 	def setTerrestrialTransponderSearchResult(self, tlist):
 		if tlist is not None:
 			self.tlist.extend(tlist)
-		if self.tlist is not None:
 			self.scanList.append({"transponders": self.tlist, "feid": self.feid, "flags": self.flags})
 
 	def terrestrialTransponderSearchFinished(self):

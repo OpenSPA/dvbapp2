@@ -47,6 +47,16 @@ constexpr uint64_t LOAS_PROBE_OVERRUNS = 3;
 constexpr uint16_t DAB_LIVE_EPG_EVENT_ID = 0xdab0;
 constexpr int DAB_LIVE_EPG_WINDOW = 4 * 60 * 60;
 
+void releaseDVBParent(ePtr<iPlayableService> &service, ePtr<eConnection> &connection, bool stop)
+{
+	// Releasing the tuner can synchronously query frontendInfo() on this DAB service.
+	ePtr<iPlayableService> parent = service;
+	service = nullptr;
+	connection = nullptr;
+	if (stop && parent)
+		parent->stop();
+}
+
 enum class DABAudioMode
 {
 	Automatic,
@@ -113,6 +123,45 @@ std::string dabCacheDirectory()
 		return directory;
 	directory = "/tmp";
 	return directory;
+}
+
+std::string &dabActiveCacheDirectory()
+{
+	static std::string directory;
+	if (directory.empty())
+		directory = dabCacheDirectory();
+	return directory;
+}
+
+uint32_t dabSourceHash(const eServiceReference &ref)
+{
+	uint32_t hash = 2166136261u;
+	for (const unsigned char character : ref.path)
+	{
+		hash ^= character;
+		hash *= 16777619u;
+	}
+	return hash;
+}
+
+std::string dabLogoBase(const eServiceReference &ref, const std::string &directory)
+{
+	char base[192];
+	snprintf(base, sizeof(base), "%s/dab-logo-%08x-%04x-%08x",
+		directory.c_str(), dabSourceHash(ref), ref.getUnsignedData(7) & 0xffff,
+		ref.getUnsignedData(6));
+	return base;
+}
+
+std::string dabLogoPath(const std::string &base)
+{
+	const std::string jpeg = base + ".jpg";
+	const std::string png = base + ".png";
+	if (access(jpeg.c_str(), R_OK) == 0)
+		return jpeg;
+	if (access(png.c_str(), R_OK) == 0)
+		return png;
+	return std::string();
 }
 
 bool parseSPIImageName(const std::string &name, uint32_t &serviceId, unsigned int &width, unsigned int &height)
@@ -559,6 +608,10 @@ void eDABWorker::updateDecoderStats()
 	m_stats.dlPlusProgrammeHost[sizeof(m_stats.dlPlusProgrammeHost) - 1] = 0;
 	if (m_stats.serviceRevision != m_decoder->serviceRevision())
 	{
+		// These fields change with the FIC; reuse the existing metadata update.
+		m_stats.subchannelId = m_decoder->subchannelId();
+		m_stats.capacityUnitStart = m_decoder->capacityUnitStart();
+		m_stats.capacityUnitSize = m_decoder->capacityUnitSize();
 		m_publish_pending = true;  // A scan waits for this to stop changing.
 		const std::vector<eDABDecoder::ServiceInfo> services = m_decoder->serviceList();
 		m_stats.serviceRevision = m_decoder->serviceRevision();
@@ -754,6 +807,15 @@ private:
 				value += character;
 		}
 		return std::string();
+	}
+
+	static int jsonInteger(const std::string &line, const char *key, int maximum)
+	{
+		const std::string text = jsonValue(line, key);
+		if (text.empty() || text.size() > 3 || text.find_first_not_of("0123456789") != std::string::npos)
+			return -1;
+		const int value = atoi(text.c_str());
+		return value <= maximum ? value : -1;
 	}
 
 	void thread() override
@@ -1269,6 +1331,9 @@ private:
 			}
 			return;
 		}
+		const std::string selectedService = jsonValue(line, "serviceId");
+		if (!selectedService.empty() && selectedService != std::to_string(m_service_id))
+			return;
 		const std::string bitrate = jsonValue(line, "bitrate");
 		// Numeric FIG metadata is separate from legacy programType/genre text.
 		// Empty/malformed values mean unavailable, never PTY zero.
@@ -1276,14 +1341,8 @@ private:
 		const std::string ptyTable = jsonValue(line, "ptyTable");
 		if (!pty.empty() || !ptyTable.empty())
 		{
-			auto parseCode = [](const std::string &text, int maximum) {
-				if (text.empty() || text.find_first_not_of("0123456789") != std::string::npos || text.size() > 3)
-					return -1;
-				const int value = atoi(text.c_str());
-				return value <= maximum ? value : -1;
-			};
-			m_stats.programmeType = parseCode(pty, 31);
-			m_stats.programmeTypeTable = parseCode(ptyTable, 255);
+			m_stats.programmeType = jsonInteger(line, "pty", 31);
+			m_stats.programmeTypeTable = jsonInteger(line, "ptyTable", 255);
 			m_publish_pending = true;
 		}
 		const std::string dabType = jsonValue(line, "dabType");
@@ -1295,6 +1354,15 @@ private:
 			m_stats.bitrate = atoi(bitrate.c_str());
 			m_stats.dabplus = dabType == "DAB+";
 			m_stats.serviceFound = true;
+			m_stats.subchannelId = jsonInteger(line, "subchannelId", 63);
+			m_stats.capacityUnitStart = jsonInteger(line, "capacityUnitStart", 863);
+			m_stats.capacityUnitSize = jsonInteger(line, "capacityUnitSize", 864);
+			if (m_stats.capacityUnitStart < 0 || m_stats.capacityUnitSize <= 0 ||
+				m_stats.capacityUnitStart + m_stats.capacityUnitSize > 864)
+			{
+				m_stats.capacityUnitStart = -1;
+				m_stats.capacityUnitSize = -1;
+			}
 			snprintf(m_stats.language, sizeof(m_stats.language), "%s", language.c_str());
 			snprintf(m_stats.programType, sizeof(m_stats.programType), "%s", programType.c_str());
 			snprintf(m_stats.protection, sizeof(m_stats.protection), "%s", protection.c_str());
@@ -1567,6 +1635,7 @@ int eStaticServiceDABInfo::getInfo(const eServiceReference &ref, int w)
 	case iServiceInformation::sProvider:
 	case iServiceInformation::sDescription:
 	case iServiceInformation::sServiceref:
+	case iServiceInformation::sTagImage:
 		return iServiceInformation::resIsString;
 	default:
 		return iServiceInformation::resNA;
@@ -1583,6 +1652,8 @@ std::string eStaticServiceDABInfo::getInfoString(const eServiceReference &ref, i
 		return ref.path.compare(0, 13, "dab://rtlsdr/") == 0 ? "Native RTL-SDR DAB service" : "Native DAB-over-DVB service";
 	case iServiceInformation::sServiceref:
 		return ref.toString();
+	case iServiceInformation::sTagImage:
+		return dabLogoPath(dabLogoBase(ref, dabActiveCacheDirectory()));
 	default:
 		return std::string();
 	}
@@ -1753,8 +1824,7 @@ bool eServiceDABRecord::prepareParent()
 	m_event(this, evTuneStart);
 	if (m_parent->start())
 	{
-		m_parent_event_connection = nullptr;
-		m_parent = nullptr;
+		releaseDVBParent(m_parent, m_parent_event_connection, false);
 		return false;
 	}
 	return true;
@@ -1902,10 +1972,7 @@ RESULT eServiceDABRecord::stop()
 	m_state = stateIdle;
 	stopRTLSDR();
 	stopTap();
-	if (m_parent)
-		m_parent->stop();
-	m_parent_event_connection = nullptr;
-	m_parent = nullptr;
+	releaseDVBParent(m_parent, m_parent_event_connection, true);
 	if (m_file_fd >= 0)
 	{
 		::close(m_file_fd);
@@ -2181,24 +2248,15 @@ eServiceDAB::eServiceDAB(const eServiceReference &ref)
 	/* Keep SLS and station logos across zaps and, when /media/hdd is backed by
 	 * storage, across reboots. Include transport, EId and the complete SId so
 	 * equally numbered services from different ensembles never share an entry. */
-	m_cache_directory = dabCacheDirectory();
-	m_source_hash = 2166136261u;
-	for (const unsigned char character : m_reference.path)
-	{
-		m_source_hash ^= character;
-		m_source_hash *= 16777619u;
-	}
+	m_cache_directory = dabActiveCacheDirectory() = dabCacheDirectory();
+	m_source_hash = dabSourceHash(m_reference);
 	char slideBase[192];
 	snprintf(slideBase, sizeof(slideBase), "%s/dab-sls-%08x-%04x-%08x",
 		m_cache_directory.c_str(), m_source_hash, m_reference.getUnsignedData(7) & 0xffff,
 		m_reference.getUnsignedData(6));
 	m_slide_jpeg_path = std::string(slideBase) + ".jpg";
 	m_slide_png_path = std::string(slideBase) + ".png";
-	char logoBase[192];
-	snprintf(logoBase, sizeof(logoBase), "%s/dab-logo-%08x-%04x-%08x",
-		m_cache_directory.c_str(), m_source_hash, m_reference.getUnsignedData(7) & 0xffff,
-		m_reference.getUnsignedData(6));
-	m_logo_base = logoBase;
+	m_logo_base = dabLogoBase(m_reference, m_cache_directory);
 	CONNECT(m_worker_pump.recv_msg, eServiceDAB::workerMessage);
 }
 
@@ -2368,8 +2426,7 @@ RESULT eServiceDAB::start()
 	if (result)
 	{
 		m_running = false;
-		m_parent_event_connection = nullptr;
-		m_parent = nullptr;
+		releaseDVBParent(m_parent, m_parent_event_connection, false);
 		m_event(this, evTuneFailed);
 	}
 	return result;
@@ -2382,10 +2439,7 @@ RESULT eServiceDAB::stop()
 	m_running = false;
 	stopRTLSDR();
 	stopTap();
-	if (m_parent)
-		m_parent->stop();
-	m_parent_event_connection = nullptr;
-	m_parent = nullptr;
+	releaseDVBParent(m_parent, m_parent_event_connection, true);
 	m_event(this, evStopped);
 	return 0;
 }
@@ -2721,6 +2775,9 @@ void eServiceDAB::workerMessage(const eDABWorkerStats &stats)
 	const bool epgChanged = m_stats.spiRevision != stats.spiRevision;
 	const bool logoChanged = m_stats.logoRevision != stats.logoRevision;
 	const bool radioMetaChanged = m_stats.serviceFound != stats.serviceFound ||
+		m_stats.subchannelId != stats.subchannelId ||
+		m_stats.capacityUnitStart != stats.capacityUnitStart ||
+		m_stats.capacityUnitSize != stats.capacityUnitSize ||
 		m_stats.audioFormat != stats.audioFormat ||
 		m_stats.dabplus != stats.dabplus || m_stats.bitrate != stats.bitrate ||
 		strcmp(m_stats.serviceLabel, stats.serviceLabel) != 0 ||
@@ -2941,11 +2998,18 @@ bool eServiceDAB::startAudioPipeline(bool loasInput, bool pcmInput, bool mp2Inpu
 	m_audio_input_pcm = pcmInput;
 	m_audio_input_mp2 = mp2Input;
 	m_audio_loas = !mp2Input && !pcmCompatibility && !loasSinkRejected() && sinkAcceptsLOAS(hardwareSink);
+	bool alsaPCM = false;
+#if defined(HWOSMIO4K) || defined(HWOSMIO4KPLUS)
+	/* The Edision driver accepts PCM through ALSA; raw PCM sent to audio0
+	 * remains silent. Keep compressed MPEG audio on the DVB decoder. */
+	alsaPCM = !m_audio_loas && !mp2Input;
+#endif
+	const char *outputSink = alsaPCM ? "alsasink" : hardwareSink;
 	if (mp2Input)
 		eDABDebug("[eServiceDAB] selected MPEG Layer II hardware decode via '%s'", hardwareSink);
 	else
 		eDABDebug("[eServiceDAB] selected %s AAC decode via '%s' (mode=%s, pcmCompatibility=%d)",
-			m_audio_loas ? "hardware" : "software", hardwareSink,
+			m_audio_loas ? "hardware" : "software", outputSink,
 			audioMode == DABAudioMode::HardwareAAC ? "aac" :
 				audioMode == DABAudioMode::SoftwarePCM ? "pcm" : "auto",
 			pcmCompatibility);
@@ -2953,7 +3017,12 @@ bool eServiceDAB::startAudioPipeline(bool loasInput, bool pcmInput, bool mp2Inpu
 	description += pcmInput ? "false " : "true ";
 	description +=
 		"format=time do-timestamp=false block=false "
-		"! queue name=dabqueue min-threshold-buffers=24 max-size-buffers=256 "
+		"! queue name=dabqueue ";
+	/* Timed frames need the same reserve at every AAC rate. Unlike a buffer
+	 * count, a time threshold is also included in GStreamer's latency query.
+	 * RTL-SDR LOAS is timestamped by aacparse downstream of this queue. */
+	description += m_audio_input_loas ? "min-threshold-buffers=24 " : "min-threshold-time=480000000 ";
+	description += "max-size-buffers=256 "
 		"max-size-bytes=1048576 max-size-time=5000000000 leaky=downstream ! ";
 	if (pcmInput)
 	{
@@ -2970,9 +3039,9 @@ bool eServiceDAB::startAudioPipeline(bool loasInput, bool pcmInput, bool mp2Inpu
 	}
 	else if (!m_audio_loas)
 		description += "faad ! audioconvert ! audioresample ! ";
-	if (!m_audio_loas && !pcmInput && pcmCompatibility)
+	if (!m_audio_loas && !pcmInput && (pcmCompatibility || alsaPCM))
 		description += "audio/x-raw,format=S16LE,rate=48000,channels=2 ! ";
-	description += hardwareSink;
+	description += outputSink;
 	description += " name=dabaudiosink";
 	GError *error = nullptr;
 	eDABDebug("[eServiceDAB] creating GStreamer pipeline: %s", description.c_str());
@@ -3035,12 +3104,18 @@ bool eServiceDAB::startAudioPipeline(bool loasInput, bool pcmInput, bool mp2Inpu
 	GstElement *audioSink = gst_bin_get_by_name(GST_BIN(m_audio_pipeline), "dabaudiosink");
 	if (audioSink)
 	{
+		if (alsaPCM)
+			/* ALSA paces the audio-only stream through its playback buffer. */
+			g_object_set(audioSink, "sync", FALSE, "async", FALSE, nullptr);
 		if (g_object_class_find_property(G_OBJECT_GET_CLASS(audioSink), "e2-sync"))
 		{
-			/* Match eServiceMP3's audio-only setup. Compatibility sinks must
-			 * be clocked by GStreamer when software-decoded PCM is used. */
+			/* Match eServiceMP3's audio-only setup unless the platform needs
+			 * driver-paced PCM instead of GStreamer clock synchronization. */
 			bool sinkSync = pcmCompatibility;
-#ifdef DREAMNEXTGEN
+#if defined(DREAMBOX) && defined(__MIPSEL__)
+			/* Dreambox MIPS drivers pace PCM, as in automatic mode. */
+			sinkSync = false;
+#elif defined(DREAMNEXTGEN)
 			sinkSync = true;
 #endif
 			g_object_set(audioSink, "e2-sync", sinkSync, nullptr);
@@ -3180,6 +3255,28 @@ void eServiceDAB::setAudioCaps(uint8_t config)
 		coreSampleRateTable[formatIndex], coreChannels, sbr, ps);
 }
 
+void eServiceDAB::setAudioTimestamp(GstBuffer *buffer, uint64_t durationNs)
+{
+	if (!m_audio_next_pts && !m_audio_input_pcm)
+	{
+		/* The live pipeline starts before the ensemble has delivered audio.
+		 * Start its media timeline at the first frame, not at pipeline creation. */
+		GstClock *clock = gst_element_get_clock(m_audio_pipeline);
+		if (clock)
+		{
+			const GstClockTime now = gst_clock_get_time(clock);
+			const GstClockTime baseTime = gst_element_get_base_time(m_audio_pipeline);
+			if (GST_CLOCK_TIME_IS_VALID(baseTime) && now >= baseTime)
+				m_audio_next_pts = now - baseTime;
+			gst_object_unref(clock);
+		}
+	}
+	GST_BUFFER_PTS(buffer) = m_audio_next_pts;
+	GST_BUFFER_DTS(buffer) = m_audio_next_pts;
+	GST_BUFFER_DURATION(buffer) = durationNs;
+	m_audio_next_pts += durationNs;
+}
+
 void eServiceDAB::pushAudio(const uint8_t *data, size_t length, uint64_t durationNs, uint8_t config)
 {
 	if (!data || !length || !durationNs)
@@ -3193,10 +3290,7 @@ void eServiceDAB::pushAudio(const uint8_t *data, size_t length, uint64_t duratio
 	if (!buffer)
 		return;
 	gst_buffer_fill(buffer, 0, data, length);
-	GST_BUFFER_PTS(buffer) = m_audio_next_pts;
-	GST_BUFFER_DTS(buffer) = m_audio_next_pts;
-	GST_BUFFER_DURATION(buffer) = durationNs;
-	m_audio_next_pts += durationNs;
+	setAudioTimestamp(buffer, durationNs);
 	GstFlowReturn flow = GST_FLOW_OK;
 	g_signal_emit_by_name(m_audio_source, "push-buffer", buffer, &flow);
 	gst_buffer_unref(buffer);
@@ -3212,10 +3306,7 @@ void eServiceDAB::pushMP2(const uint8_t *data, size_t length, uint64_t durationN
 	if (!buffer)
 		return;
 	gst_buffer_fill(buffer, 0, data, length);
-	GST_BUFFER_PTS(buffer) = m_audio_next_pts;
-	GST_BUFFER_DTS(buffer) = m_audio_next_pts;
-	GST_BUFFER_DURATION(buffer) = durationNs;
-	m_audio_next_pts += durationNs;
+	setAudioTimestamp(buffer, durationNs);
 	GstFlowReturn flow = GST_FLOW_OK;
 	g_signal_emit_by_name(m_audio_source, "push-buffer", buffer, &flow);
 	gst_buffer_unref(buffer);
@@ -3284,10 +3375,7 @@ void eServiceDAB::pushPCM(const uint8_t *data, size_t length, unsigned sampleRat
 	if (!buffer)
 		return;
 	gst_buffer_fill(buffer, 0, data, length);
-	GST_BUFFER_PTS(buffer) = m_audio_next_pts;
-	GST_BUFFER_DTS(buffer) = m_audio_next_pts;
-	GST_BUFFER_DURATION(buffer) = durationNs;
-	m_audio_next_pts += durationNs;
+	setAudioTimestamp(buffer, durationNs);
 	GstFlowReturn flow = GST_FLOW_OK;
 	g_signal_emit_by_name(m_audio_source, "push-buffer", buffer, &flow);
 	gst_buffer_unref(buffer);
@@ -3417,7 +3505,7 @@ bool eServiceDAB::cacheSPIImageData(const uint8_t *data, size_t length, const st
 	}
 	eDABDebug("[eServiceDAB] cached SPI logo sid=%04x size=%ux%u path='%s'",
 		serviceId, width, height, destination.c_str());
-	return serviceId == (m_reference.getUnsignedData(6) & 0xffff);
+	return true;
 }
 
 int eServiceDAB::importSPI(const std::string &path)
@@ -3517,13 +3605,7 @@ std::string eServiceDAB::slidePath() const
 
 std::string eServiceDAB::logoPath() const
 {
-	const std::string logoJpeg = m_logo_base + ".jpg";
-	const std::string logoPng = m_logo_base + ".png";
-	if (access(logoJpeg.c_str(), R_OK) == 0)
-		return logoJpeg;
-	if (access(logoPng.c_str(), R_OK) == 0)
-		return logoPng;
-	return std::string();
+	return dabLogoPath(m_logo_base);
 }
 
 void eServiceDAB::pollAudioBus()
@@ -3535,8 +3617,15 @@ void eServiceDAB::pollAudioBus()
 		return;
 	GstMessage *message;
 	while ((message = gst_bus_pop_filtered(bus,
-		static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_WARNING))) != nullptr)
+		static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_WARNING | GST_MESSAGE_LATENCY))) != nullptr)
 	{
+		if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_LATENCY)
+		{
+			if (!gst_bin_recalculate_latency(GST_BIN(m_audio_pipeline)))
+				eDABDebug("[eServiceDAB] audio latency is not available yet");
+			gst_message_unref(message);
+			continue;
+		}
 		GError *error = nullptr;
 		gchar *debug = nullptr;
 		if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR)
@@ -3705,6 +3794,8 @@ int eServiceDAB::getInfo(int w)
 		return m_parent_state;
 	case sDABServiceRevision:
 		return static_cast<int>(m_stats.serviceRevision);
+	case sDABServiceCount:
+		return m_stats.serviceCount;
 	case sDABEnsembleId:
 		return m_stats.ensembleId ? m_stats.ensembleId : (m_reference.getUnsignedData(7) & 0xffff);
 	case sDABFICQuality:
@@ -3717,6 +3808,12 @@ int eServiceDAB::getInfo(int w)
 		return m_stats.programmeTypeTable;
 	case sDABSampleRate:
 		return m_stats.audioFormat.sampleRate ? static_cast<int>(m_stats.audioFormat.sampleRate) : resNA;
+	case sDABSubChId:
+		return m_stats.subchannelId;
+	case sDABCuStart:
+		return m_stats.capacityUnitStart;
+	case sDABCuSize:
+		return m_stats.capacityUnitSize > 0 ? m_stats.capacityUnitSize : resNA;
 	case sTransferBPS:
 		return static_cast<int>(std::min<uint64_t>(m_transfer_bps, std::numeric_limits<int>::max()));
 	case sProvider:
@@ -3733,6 +3830,7 @@ int eServiceDAB::getInfo(int w)
 	case sTagImage:
 	case sTagPreviewImage:
 	case sDABServiceList:
+	case sDABServiceLabel:
 	case sDABReceiverName:
 	case sDABChannel:
 	case sDABEnsembleLabel:
@@ -3785,6 +3883,14 @@ std::string eServiceDAB::getInfoString(int w)
 		return logoPath();
 	case sTagPreviewImage:
 		return slidePath();
+	case sDABServiceLabel:
+		if (m_stats.serviceLabel[0])
+			return m_stats.serviceLabel;
+		// During an SDR service switch the ensemble list can precede the selected label.
+		for (int i = 0; i < m_stats.serviceCount; ++i)
+			if (m_stats.services[i].serviceId == m_reference.getUnsignedData(6))
+				return m_stats.services[i].label;
+		return std::string();
 	case sDABServiceList:
 	{
 		std::string result;

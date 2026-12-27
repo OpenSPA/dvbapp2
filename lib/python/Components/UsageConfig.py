@@ -1,6 +1,5 @@
 from gettext import bindtextdomain, dgettext
 from glob import glob
-from locale import AM_STR, PM_STR, nl_langinfo
 from os import makedirs, remove, unlink, mkdir, listdir
 from os.path import dirname, exists, isdir, isfile, join as pathjoin, normpath, splitext
 from sys import maxsize
@@ -9,8 +8,9 @@ from time import time
 from enigma import Misc_Options, RT_HALIGN_CENTER, RT_HALIGN_LEFT, RT_HALIGN_RIGHT, RT_VALIGN_CENTER, RT_WRAP, eActionMap, eBackgroundFileEraser, eDVBDB, eDVBFrontend, eEPGCache, eEnv, eServiceEvent, eSettings, eSubtitleSettings, setEnableTtCachingOnOff, setPreferredTuner, setSpinnerColor, setSpinnerOnOff, setTunerTypePriorityOrder
 
 from keyids import KEYIDS
-from skin import domScreens, getcomponentTemplateNames, parameters
+from skin import domScreens, getcomponentTemplateNames
 from Components.config import ConfigBoolean, ConfigClock, ConfigDictionarySet, ConfigDirectory, ConfigFloat, ConfigIP, ConfigInteger, ConfigLocations, ConfigNumber, ConfigPassword, ConfigSelection, ConfigSelectionNumber, ConfigSequence, ConfigService, ConfigSet, ConfigSubDict, ConfigSubsection, ConfigText, ConfigYesNo, NoSave, config, configfile
+from Components.DateTimes import dateTimes
 from Components.Harddisk import harddiskmanager
 from Components.International import international
 from Components.NimManager import nimmanager
@@ -43,15 +43,21 @@ def refreshChannelSelectionStyleChoices():
 	else:
 		translateSkinString = _
 
-	screenChoiceList = [("", _("Legacy mode"))]
+	screenChoiceList = []
+	screenDefault = ""
 	styles = getcomponentTemplateNames("serviceList") or []
 	if styles:
 		for screen, (element, path) in domScreens.items():
-			if element.get("base") == "ChannelSelection":
+			noLegacy = element.get("legacy", "").lower() in ("no", "false", "0")
+			if element.get("base") == "ChannelSelection" or (noLegacy and screen == "ChannelSelection"):
 				screenChoiceList.append((screen, translateSkinString(element.get("label", screen))))
+				if noLegacy and not screenDefault:
+					screenDefault = screen
+	if not screenDefault:  # Legacy mode is only removed if the skin requests it and provides styles.
+		screenChoiceList.insert(0, ("", _("Legacy mode")))
 	widgetChoiceList = [(style, translateSkinString(style)) for style in styles]
 	for name, choices, default in (
-		("screenStyle", screenChoiceList, ""),
+		("screenStyle", screenChoiceList, screenDefault),
 		("widgetStyle", widgetChoiceList, styles[0] if styles else "")
 	):
 		setting = getattr(config.channelSelection, name, None)
@@ -84,9 +90,11 @@ def InitUsageConfig():
 	config.misc.usegstplaybin3 = ConfigYesNo(default=False)
 	config.misc.spinnerPosition = ConfigSequence(default=[50, 50], limits=[(0, 1260), (0, 700)], seperator=",")
 	config.misc.spinnerColor = ConfigSelection(default="2b7fd9", choices=[("2b7fd9", _("Blue")), ("ffffff", _("White")), ("00c080", _("Green")), ("ffbf00", _("Yellow")), ("ff8000", _("Orange")), ("e04040", _("Red"))])
+	config.misc.use_fallback_spinner = ConfigYesNo(default=False)
 
 	def spinnerColorChanged(configElement):
 		setSpinnerColor(int(configElement.value, 16))
+
 	config.misc.spinnerColor.addNotifier(spinnerColorChanged)
 	config.misc.disableServiceHiSilicon = ConfigYesNo(default=False)
 	config.misc.toastFade = ConfigSelection(default=10, choices=[
@@ -105,6 +113,8 @@ def InitUsageConfig():
 
 	# "UserInterface" settings.
 	#
+	dateTimes.initConfig()  # This method initializes the config.usage.date and config.usage.time elements.
+
 	config.usage.menuType = ConfigSelection(default=0, choices=[
 		(0, _("Vertical menu")),
 		(1, _("Horizontal menu"))
@@ -198,6 +208,12 @@ def InitUsageConfig():
 	])
 	# OPENSPA [norhap] change channel list type in context menu.
 	config.usage.standardchannelselection = ConfigBoolean(default=False)
+
+	def saveChannelSelectionType(configElement):
+		configElement.save()
+		configfile.save()
+
+	config.usage.standardchannelselection.addNotifier(saveChannelSelectionType, initial_call=False)
 	# OPENSPA [norhap] wilcard for newsearch in screens standard EPG
 	config.usage.standardnewsearch = ConfigBoolean(default=False)
 
@@ -1047,316 +1063,6 @@ def InitUsageConfig():
 		("(1920, 1080)", "1920x1080")
 	])
 	config.usage.enable_delivery_system_workaround = ConfigYesNo(default=False)
-
-	config.usage.date = ConfigSubsection()
-	config.usage.date.enabled = NoSave(ConfigBoolean(default=False))
-	config.usage.date.enabled_display = NoSave(ConfigBoolean(default=False))
-	config.usage.time = ConfigSubsection()
-	config.usage.time.enabled = NoSave(ConfigBoolean(default=False))
-	config.usage.time.disabled = NoSave(ConfigBoolean(default=True))
-	config.usage.time.enabled_display = NoSave(ConfigBoolean(default=False))
-	config.usage.time.wide = NoSave(ConfigBoolean(default=False))
-	config.usage.time.wide_display = NoSave(ConfigBoolean(default=False))
-
-	# TRANSLATORS: Full date representation dayname daynum monthname year in strftime() format! See 'man strftime'.
-	choicelist = [
-		(_("%A %d %B %Y"), _("Dayname DD Month Year")),
-		(_("%A %d. %B %Y"), _("Dayname DD. Month Year")),
-		(_("%A %-d %B %Y"), _("Dayname D Month Year")),
-		(_("%A %-d. %B %Y"), _("Dayname D. Month Year")),
-		(_("%A %d-%B-%Y"), _("Dayname DD-Month-Year")),
-		(_("%A %-d-%B-%Y"), _("Dayname D-Month-Year")),
-		(_("%A %d/%m/%Y"), _("Dayname DD/MM/Year")),
-		(_("%A %d.%m.%Y"), _("Dayname DD.MM.Year")),
-		(_("%A %-d/%m/%Y"), _("Dayname D/MM/Year")),
-		(_("%A %-d.%m.%Y"), _("Dayname D.MM.Year")),
-		(_("%A %d/%-m/%Y"), _("Dayname DD/M/Year")),
-		(_("%A %d.%-m.%Y"), _("Dayname DD.M.Year")),
-		(_("%A %-d/%-m/%Y"), _("Dayname D/M/Year")),
-		(_("%A %-d.%-m.%Y"), _("Dayname D.M.Year")),
-		(_("%A %B %d %Y"), _("Dayname Month DD Year")),
-		(_("%A %B %-d %Y"), _("Dayname Month D Year")),
-		(_("%A %B-%d-%Y"), _("Dayname Month-DD-Year")),
-		(_("%A %B-%-d-%Y"), _("Dayname Month-D-Year")),
-		(_("%A %m/%d/%Y"), _("Dayname MM/DD/Year")),
-		(_("%A %-m/%d/%Y"), _("Dayname M/DD/Year")),
-		(_("%A %m/%-d/%Y"), _("Dayname MM/D/Year")),
-		(_("%A %-m/%-d/%Y"), _("Dayname M/D/Year")),
-		(_("%A %Y %B %d"), _("Dayname Year Month DD")),
-		(_("%A %Y %B %-d"), _("Dayname Year Month D")),
-		(_("%A %Y-%B-%d"), _("Dayname Year-Month-DD")),
-		(_("%A %Y-%B-%-d"), _("Dayname Year-Month-D")),
-		(_("%A %Y/%m/%d"), _("Dayname Year/MM/DD")),
-		(_("%A %Y/%m/%-d"), _("Dayname Year/MM/D")),
-		(_("%A %Y/%-m/%d"), _("Dayname Year/M/DD")),
-		(_("%A %Y/%-m/%-d"), _("Dayname Year/M/D"))]
-
-	config.usage.date.dayfull = ConfigSelection(default=_("%A %d.%m.%Y") if config.misc.locale.value == "es_ES" and config.skin.primary_skin.value != "OctEtFHD/skin.xml" else _("%A %-d %B %Y"), choices=choicelist)
-
-	# TRANSLATORS: Long date representation short dayname daynum monthname year in strftime() format! See 'man strftime'.
-	config.usage.date.shortdayfull = ConfigText(default=_("%a %-d %B %Y"))
-
-	# TRANSLATORS: Long date representation short dayname daynum short monthname year in strftime() format! See 'man strftime'.
-	config.usage.date.daylong = ConfigText(default=_("%a %-d %b %Y"))
-
-	# TRANSLATORS: Short date representation dayname daynum short monthname in strftime() format! See 'man strftime'.
-	config.usage.date.dayshortfull = ConfigText(default=_("%A %-d %B"))
-
-	# TRANSLATORS: Short date representation short dayname daynum short monthname in strftime() format! See 'man strftime'.
-	config.usage.date.dayshort = ConfigText(default=_("%a %-d %b"))
-
-	# TRANSLATORS: Small date representation short dayname daynum in strftime() format! See 'man strftime'.
-	config.usage.date.daysmall = ConfigText(default=_("%a %-d"))
-
-	# TRANSLATORS: Full date representation daynum monthname year in strftime() format! See 'man strftime'.
-	config.usage.date.full = ConfigText(default=_("%-d %B %Y"))
-
-	# TRANSLATORS: Long date representation daynum short monthname year in strftime() format! See 'man strftime'.
-	config.usage.date.long = ConfigText(default=_("%-d %b %Y"))
-
-	# TRANSLATORS: Small date representation daynum short monthname in strftime() format! See 'man strftime'.
-	config.usage.date.short = ConfigText(default=_("%-d %b"))
-
-	def setDateStyles(configElement):
-		dateStyles = {
-			# dayfull            shortdayfull      daylong           dayshortfull   dayshort       daysmall    full           long           short
-			_("%A %d %B %Y"): (_("%a %d %B %Y"), _("%a %d %b %Y"), _("%A %d %B"), _("%a %d %b"), _("%a %d"), _("%d %B %Y"), _("%d %b %Y"), _("%d %b")),
-			_("%A %d. %B %Y"): (_("%a %d. %B %Y"), _("%a %d. %b %Y"), _("%A %d. %B"), _("%a %d. %b"), _("%a %d"), _("%d. %B %Y"), _("%d. %b %Y"), _("%d. %b")),
-			_("%A %-d %B %Y"): (_("%a %-d %B %Y"), _("%a %-d %b %Y"), _("%A %-d %B"), _("%a %-d %b"), _("%a %-d"), _("%-d %B %Y"), _("%-d %b %Y"), _("%-d %b")),
-			_("%A %-d. %B %Y"): (_("%a %-d. %B %Y"), _("%a %-d. %b %Y"), _("%A %-d. %B"), _("%a %-d. %b"), _("%a %-d"), _("%-d. %B %Y"), _("%-d. %b %Y"), _("%-d. %b")),
-			_("%A %d-%B-%Y"): (_("%a %d-%B-%Y"), _("%a %d-%b-%Y"), _("%A %d-%B"), _("%a %d-%b"), _("%a %d"), _("%d-%B-%Y"), _("%d-%b-%Y"), _("%d-%b")),
-			_("%A %-d-%B-%Y"): (_("%a %-d-%B-%Y"), _("%a %-d-%b-%Y"), _("%A %-d-%B"), _("%a %-d-%b"), _("%a %-d"), _("%-d-%B-%Y"), _("%-d-%b-%Y"), _("%-d-%b")),
-			_("%A %d/%m/%Y"): (_("%a %d/%m/%Y"), _("%a %d/%m/%Y"), _("%A %d/%m"), _("%a %d/%m"), _("%a %d"), _("%d/%m/%Y"), _("%d/%m/%Y"), _("%d/%m")),
-			_("%A %d.%m.%Y"): (_("%a %d.%m.%Y"), _("%a %d.%m.%Y"), _("%A %d.%m"), _("%a %d.%m"), _("%a %d"), _("%d.%m.%Y"), _("%d.%m.%Y"), _("%d.%m")),
-			_("%A %-d/%m/%Y"): (_("%a %-d/%m/%Y"), _("%a %-d/%m/%Y"), _("%A %-d/%m"), _("%a %-d/%m"), _("%a %-d"), _("%-d/%m/%Y"), _("%-d/%m/%Y"), _("%-d/%m")),
-			_("%A %-d.%m.%Y"): (_("%a %-d.%m.%Y"), _("%a %-d.%m.%Y"), _("%A %-d.%m"), _("%a %-d.%m"), _("%a %-d"), _("%-d.%m.%Y"), _("%-d.%m.%Y"), _("%-d.%m")),
-			_("%A %d/%-m/%Y"): (_("%a %d/%-m/%Y"), _("%a %d/%-m/%Y"), _("%A %d/%-m"), _("%a %d/%-m"), _("%a %d"), _("%d/%-m/%Y"), _("%d/%-m/%Y"), _("%d/%-m")),
-			_("%A %d.%-m.%Y"): (_("%a %d.%-m.%Y"), _("%a %d.%-m.%Y"), _("%A %d.%-m"), _("%a %d.%-m"), _("%a %d"), _("%d.%-m.%Y"), _("%d.%-m.%Y"), _("%d.%-m")),
-			_("%A %-d/%-m/%Y"): (_("%a %-d/%-m/%Y"), _("%a %-d/%-m/%Y"), _("%A %-d/%-m"), _("%a %-d/%-m"), _("%a %-d"), _("%-d/%-m/%Y"), _("%-d/%-m/%Y"), _("%-d/%-m")),
-			_("%A %-d.%-m.%Y"): (_("%a %-d.%-m.%Y"), _("%a %-d.%-m.%Y"), _("%A %-d.%-m"), _("%a %-d.%-m"), _("%a %-d"), _("%-d.%-m.%Y"), _("%-d.%-m.%Y"), _("%-d.%-m")),
-			_("%A %B %d %Y"): (_("%a %B %d %Y"), _("%a %b %d %Y"), _("%A %B %d"), _("%a %b %d"), _("%a %d"), _("%B %d %Y"), _("%b %d %Y"), _("%b %d")),
-			_("%A %B %-d %Y"): (_("%a %B %-d %Y"), _("%a %b %-d %Y"), _("%A %B %-d"), _("%a %b %-d"), _("%a %-d"), _("%B %-d %Y"), _("%b %-d %Y"), _("%b %-d")),
-			_("%A %B-%d-%Y"): (_("%a %B-%d-%Y"), _("%a %b-%d-%Y"), _("%A %B-%d"), _("%a %b-%d"), _("%a %d"), _("%B-%d-%Y"), _("%b-%d-%Y"), _("%b-%d")),
-			_("%A %B-%-d-%Y"): (_("%a %B-%-d-%Y"), _("%a %b-%-d-%Y"), _("%A %B-%-d"), _("%a %b-%-d"), _("%a %-d"), _("%B-%-d-%Y"), _("%b-%-d-%Y"), _("%b-%-d")),
-			_("%A %m/%d/%Y"): (_("%a %m/%d/%Y"), _("%a %m/%d/%Y"), _("%A %m/%d"), _("%a %m/%d"), _("%a %d"), _("%m/%d/%Y"), _("%m/%d/%Y"), _("%m/%d")),
-			_("%A %-m/%d/%Y"): (_("%a %-m/%d/%Y"), _("%a %-m/%d/%Y"), _("%A %-m/%d"), _("%a %-m/%d"), _("%a %d"), _("%-m/%d/%Y"), _("%-m/%d/%Y"), _("%-m/%d")),
-			_("%A %m/%-d/%Y"): (_("%a %m/%-d/%Y"), _("%a %m/%-d/%Y"), _("%A %m/%-d"), _("%a %m/%-d"), _("%a %-d"), _("%m/%-d/%Y"), _("%m/%-d/%Y"), _("%m/%-d")),
-			_("%A %-m/%-d/%Y"): (_("%a %-m/%-d/%Y"), _("%a %-m/%-d/%Y"), _("%A %-m/%-d"), _("%a %-m/%-d"), _("%a %-d"), _("%-m/%-d/%Y"), _("%-m/%-d/%Y"), _("%-m/%-d")),
-			_("%A %Y %B %d"): (_("%a %Y %B %d"), _("%a %Y %b %d"), _("%A %B %d"), _("%a %b %d"), _("%a %d"), _("%Y %B %d"), _("%Y %b %d"), _("%b %d")),
-			_("%A %Y %B %-d"): (_("%a %Y %B %-d"), _("%a %Y %b %-d"), _("%A %B %-d"), _("%a %b %-d"), _("%a %-d"), _("%Y %B %-d"), _("%Y %b %-d"), _("%b %-d")),
-			_("%A %Y-%B-%d"): (_("%a %Y-%B-%d"), _("%a %Y-%b-%d"), _("%A %B-%d"), _("%a %b-%d"), _("%a %d"), _("%Y-%B-%d"), _("%Y-%b-%d"), _("%b-%d")),
-			_("%A %Y-%B-%-d"): (_("%a %Y-%B-%-d"), _("%a %Y-%b-%-d"), _("%A %B-%-d"), _("%a %b-%-d"), _("%a %-d"), _("%Y-%B-%-d"), _("%Y-%b-%-d"), _("%b-%-d")),
-			_("%A %Y/%m/%d"): (_("%a %Y/%m/%d"), _("%a %Y/%m/%d"), _("%A %m/%d"), _("%a %m/%d"), _("%a %d"), _("%Y/%m/%d"), _("%Y/%m/%d"), _("%m/%d")),
-			_("%A %Y/%m/%-d"): (_("%a %Y/%m/%-d"), _("%a %Y/%m/%-d"), _("%A %m/%-d"), _("%a %m/%-d"), _("%a %-d"), _("%Y/%m/%-d"), _("%Y/%m/%-d"), _("%m/%-d")),
-			_("%A %Y/%-m/%d"): (_("%a %Y/%-m/%d"), _("%a %Y/%-m/%d"), _("%A %-m/%d"), _("%a %-m/%d"), _("%a %d"), _("%Y/%-m/%d"), _("%Y/%-m/%d"), _("%-m/%d")),
-			_("%A %Y/%-m/%-d"): (_("%a %Y/%-m/%-d"), _("%a %Y/%-m/%-d"), _("%A %-m/%-d"), _("%a %-m/%-d"), _("%a %-d"), _("%Y/%-m/%-d"), _("%Y/%-m/%-d"), _("%-m/%-d"))
-		}
-		style = dateStyles.get(configElement.value, ((_("Invalid")) * 8))
-		config.usage.date.shortdayfull.value = style[0]
-		config.usage.date.shortdayfull.save()
-		config.usage.date.daylong.value = style[1]
-		config.usage.date.daylong.save()
-		config.usage.date.dayshortfull.value = style[2]
-		config.usage.date.dayshortfull.save()
-		config.usage.date.dayshort.value = style[3]
-		config.usage.date.dayshort.save()
-		config.usage.date.daysmall.value = style[4]
-		config.usage.date.daysmall.save()
-		config.usage.date.full.value = style[5]
-		config.usage.date.full.save()
-		config.usage.date.long.value = style[6]
-		config.usage.date.long.save()
-		config.usage.date.short.value = style[7]
-		config.usage.date.short.save()
-
-	config.usage.date.dayfull.addNotifier(setDateStyles)
-
-	# TRANSLATORS: Full time representation hour:minute:seconds.
-	if nl_langinfo(AM_STR) and nl_langinfo(PM_STR):
-		config.usage.time.long = ConfigSelection(default=_("%T"), choices=[
-			(_("%T"), _("HH:mm:ss")),
-			(_("%-H:%M:%S"), _("H:mm:ss")),
-			(_("%I:%M:%S%^p"), _("hh:mm:ssAM/PM")),
-			(_("%-I:%M:%S%^p"), _("h:mm:ssAM/PM")),
-			(_("%I:%M:%S%P"), _("hh:mm:ssam/pm")),
-			(_("%-I:%M:%S%P"), _("h:mm:ssam/pm")),
-			(_("%I:%M:%S"), _("hh:mm:ss")),
-			(_("%-I:%M:%S"), _("h:mm:ss"))
-		])
-	else:
-		config.usage.time.long = ConfigSelection(default=_("%T"), choices=[
-			(_("%T"), _("HH:mm:ss")),
-			(_("%-H:%M:%S"), _("H:mm:ss")),
-			(_("%I:%M:%S"), _("hh:mm:ss")),
-			(_("%-I:%M:%S"), _("h:mm:ss"))
-		])
-
-	# TRANSLATORS: Time representation hour:minute:seconds for 24 hour clock or 12 hour clock without AM/PM and hour:minute for 12 hour clocks with AM/PM.
-	config.usage.time.mixed = ConfigText(default=_("%T"))
-
-	# TRANSLATORS: Short time representation hour:minute (Same as "Default").
-	config.usage.time.short = ConfigText(default=_("%R"))
-
-	def setTimeStyles(configElement):
-		timeStyles = {
-			# long      mixed    short
-			_("%T"): (_("%T"), _("%R")),
-			_("%-H:%M:%S"): (_("%-H:%M:%S"), _("%-H:%M")),
-			_("%I:%M:%S%^p"): (_("%I:%M%^p"), _("%I:%M%^p")),
-			_("%-I:%M:%S%^p"): (_("%-I:%M%^p"), _("%-I:%M%^p")),
-			_("%I:%M:%S%P"): (_("%I:%M%P"), _("%I:%M%P")),
-			_("%-I:%M:%S%P"): (_("%-I:%M%P"), _("%-I:%M%P")),
-			_("%I:%M:%S"): (_("%I:%M:%S"), _("%I:%M")),
-			_("%-I:%M:%S"): (_("%-I:%M:%S"), _("%-I:%M"))
-		}
-		style = timeStyles.get(configElement.value, ((_("Invalid")) * 2))
-		config.usage.time.mixed.value = style[0]
-		config.usage.time.mixed.save()
-		config.usage.time.short.value = style[1]
-		config.usage.time.short.save()
-		config.usage.time.wide.value = style[1].endswith(("P", "p"))
-
-	config.usage.time.long.addNotifier(setTimeStyles)
-
-	try:
-		dateEnabled, timeEnabled = parameters.get("AllowUserDatesAndTimes", (0, 0))
-	except Exception as error:
-		print(f"[UsageConfig] Error loading 'AllowUserDatesAndTimes' skin parameter! ({error})")
-		dateEnabled, timeEnabled = (0, 0)
-	if dateEnabled:
-		config.usage.date.enabled.value = True
-	else:
-		config.usage.date.enabled.value = False
-		config.usage.date.dayfull.value = config.usage.date.dayfull.default
-	if timeEnabled:
-		config.usage.time.enabled.value = True
-		config.usage.time.disabled.value = not config.usage.time.enabled.value
-	else:
-		config.usage.time.enabled.value = False
-		config.usage.time.disabled.value = not config.usage.time.enabled.value
-		config.usage.time.long.value = config.usage.time.long.default
-
-	# TRANSLATORS: Compact date representation (for VFD) daynum short monthname in strftime() format! See 'man strftime'.
-	config.usage.date.display = ConfigSelection(default=_("%-d %b"), choices=[
-		("", _("Hidden / Blank")),
-		(_("%d %b"), _("Day DD Mon")),
-		(_("%-d %b"), _("Day D Mon")),
-		(_("%d-%b"), _("Day DD-Mon")),
-		(_("%-d-%b"), _("Day D-Mon")),
-		(_("%d/%m"), _("Day DD/MM")),
-		(_("%-d/%m"), _("Day D/MM")),
-		(_("%d/%-m"), _("Day DD/M")),
-		(_("%-d/%-m"), _("Day D/M")),
-		(_("%b %d"), _("Day Mon DD")),
-		(_("%b %-d"), _("Day Mon D")),
-		(_("%b-%d"), _("Day Mon-DD")),
-		(_("%b-%-d"), _("Day Mon-D")),
-		(_("%m/%d"), _("Day MM/DD")),
-		(_("%m/%-d"), _("Day MM/D")),
-		(_("%-m/%d"), _("Day M/DD")),
-		(_("%-m/%-d"), _("Day M/D"))
-	])
-
-	config.usage.date.displayday = ConfigText(default=_("%a %-d+%b_"))
-	config.usage.date.display_template = ConfigText(default=_("%-d+%b_"))
-	config.usage.date.compact = ConfigText(default=_("%-d+%b_"))
-	config.usage.date.compressed = ConfigText(default=_("%-d+%b_"))
-
-	timeDisplayValue = [_("%R")]
-
-	def adjustDisplayDates():
-		if timeDisplayValue[0] == "":
-			if config.usage.date.display.value == "":  # If the date and time are both hidden output a space to blank the VFD display.
-				config.usage.date.compact.value = " "
-				config.usage.date.compressed.value = " "
-			else:
-				config.usage.date.compact.value = config.usage.date.displayday.value
-				config.usage.date.compressed.value = config.usage.date.displayday.value
-		else:
-			if config.usage.time.wide_display.value:
-				config.usage.date.compact.value = config.usage.date.display_template.value.replace("_", "").replace("=", "").replace("+", "")
-				config.usage.date.compressed.value = config.usage.date.display_template.value.replace("_", "").replace("=", "").replace("+", "")
-			else:
-				config.usage.date.compact.value = config.usage.date.display_template.value.replace("_", " ").replace("=", "-").replace("+", " ")
-				config.usage.date.compressed.value = config.usage.date.display_template.value.replace("_", " ").replace("=", "").replace("+", "")
-		config.usage.date.compact.save()
-		config.usage.date.compressed.save()
-
-	def setDateDisplayStyles(configElement):
-		dateDisplayStyles = {
-			# display      displayday     template
-			"": ("", ""),
-			_("%d %b"): (_("%a %d %b"), _("%d+%b_")),
-			_("%-d %b"): (_("%a %-d %b"), _("%-d+%b_")),
-			_("%d-%b"): (_("%a %d-%b"), _("%d=%b_")),
-			_("%-d-%b"): (_("%a %-d-%b"), _("%-d=%b_")),
-			_("%d/%m"): (_("%a %d/%m"), _("%d/%m ")),
-			_("%-d/%m"): (_("%a %-d/%m"), _("%-d/%m ")),
-			_("%d/%-m"): (_("%a %d/%-m"), _("%d/%-m ")),
-			_("%-d/%-m"): (_("%a %-d/%-m"), _("%-d/%-m ")),
-			_("%b %d"): (_("%a %b %d"), _("%b+%d ")),
-			_("%b %-d"): (_("%a %b %-d"), _("%b+%-d ")),
-			_("%b-%d"): (_("%a %b-%d"), _("%b=%d ")),
-			_("%b-%-d"): (_("%a %b-%-d"), _("%b=%-d ")),
-			_("%m/%d"): (_("%a %m/%d"), _("%m/%d ")),
-			_("%m/%-d"): (_("%a %m/%-d"), _("%m/%-d ")),
-			_("%-m/%d"): (_("%a %-m/%d"), _("%-m/%d ")),
-			_("%-m/%-d"): (_("%a %-m/%-d"), _("%-m/%-d "))
-		}
-		style = dateDisplayStyles.get(configElement.value, ((_("Invalid")) * 2))
-		config.usage.date.displayday.value = style[0]
-		config.usage.date.displayday.save()
-		config.usage.date.display_template.value = style[1]
-		config.usage.date.display_template.save()
-		adjustDisplayDates()
-
-	config.usage.date.display.addNotifier(setDateDisplayStyles)
-
-	# TRANSLATORS: Short time representation hour:minute (Same as "Default").
-	if nl_langinfo(AM_STR) and nl_langinfo(PM_STR):
-		config.usage.time.display = ConfigSelection(default=_("%R"), choices=[
-			("", _("Hidden / Blank")),
-			(_("%R"), _("HH:mm")),
-			(_("%-H:%M"), _("H:mm")),
-			(_("%I:%M%^p"), _("hh:mmAM/PM")),
-			(_("%-I:%M%^p"), _("h:mmAM/PM")),
-			(_("%I:%M%P"), _("hh:mmam/pm")),
-			(_("%-I:%M%P"), _("h:mmam/pm")),
-			(_("%I:%M"), _("hh:mm")),
-			(_("%-I:%M"), _("h:mm"))
-		])
-	else:
-		config.usage.time.display = ConfigSelection(default=_("%R"), choices=[
-			("", _("Hidden / Blank")),
-			(_("%R"), _("HH:mm")),
-			(_("%-H:%M"), _("H:mm")),
-			(_("%I:%M"), _("hh:mm")),
-			(_("%-I:%M"), _("h:mm"))
-		])
-
-	def setTimeDisplayStyles(configElement):
-		timeDisplayValue[0] = config.usage.time.display.value
-		config.usage.time.wide_display.value = configElement.value.endswith(("P", "p"))
-		adjustDisplayDates()
-
-	config.usage.time.display.addNotifier(setTimeDisplayStyles)
-
-	try:
-		dateDisplayEnabled, timeDisplayEnabled = parameters.get("AllowUserDatesAndTimesDisplay", (0, 0))
-	except Exception as error:
-		print(f"[UsageConfig] Error loading 'AllowUserDatesAndTimesDisplay' display skin parameter! ({error})")
-		dateDisplayEnabled, timeDisplayEnabled = (0, 0)
-	if dateDisplayEnabled:
-		config.usage.date.enabled_display.value = True
-	else:
-		config.usage.date.enabled_display.value = False
-		config.usage.date.display.value = config.usage.date.display.default
-	if timeDisplayEnabled:
-		config.usage.time.enabled_display.value = True
-	else:
-		config.usage.time.enabled_display.value = False
-		config.usage.time.display.value = config.usage.time.display.default
-
 	config.usage.boolean_graphic = ConfigYesNo(default=False)
 	config.usage.show_slider_value = ConfigYesNo(default=True)
 	config.usage.cursorscroll = ConfigSelectionNumber(min=0, max=50, stepwidth=5, default=0, wraparound=True)
@@ -1533,10 +1239,10 @@ def InitUsageConfig():
 		config.usage.output_12V.addNotifier(set12VOutput, immediate_feedback=False)
 
 	KM = {
-		"xml": _("Default  (keymap.xml)"),
-		"usr": _("User  (keymap.usr)"),
-		"ntr": _("Neutrino  (keymap.ntr)"),
-		"u80": _("UP80  (keymap.u80)")
+		"xml": _("Default (keymap.xml)"),
+		"usr": _("User (keymap.usr)"),
+		"ntr": _("Neutrino (keymap.ntr)"),
+		"u80": _("UP80 (keymap.u80)")
 	}
 
 	keymapchoices = []
@@ -1675,9 +1381,9 @@ def InitUsageConfig():
 		config.crash.enabledebug.value = False
 		config.crash.enabledebug.save()
 
-	config.crash.debugloglimit = ConfigSelectionNumber(min=1, max=10, stepwidth=1, default=4, wraparound=True)
-	config.crash.daysloglimit = ConfigSelectionNumber(min=1, max=30, stepwidth=1, default=8, wraparound=True)
-	config.crash.sizeloglimit = ConfigSelectionNumber(min=1, max=250, stepwidth=1, default=10, wraparound=True)
+	config.crash.debugloglimit = ConfigSelectionNumber(min=1, max=10, stepwidth=1, default=4, wraparound=True, units=["%d MB", "%d MB"])
+	config.crash.sizeloglimit = ConfigSelectionNumber(min=1, max=250, stepwidth=1, default=10, wraparound=True, units=["%d MB", "%d MB"])
+	config.crash.daysloglimit = ConfigSelection(default=8, choices=[(x, ngettext("%d Day", "%d Days", x) % x) for x in range(1, 31)])
 	config.crash.lastfulljobtrashtime = ConfigInteger(default=-1)
 
 	# The config.crash.debugTimeFormat item is used to set ENIGMA_DEBUG_TIME environmental variable on enigma2 start from enigma2.sh.
@@ -1725,7 +1431,6 @@ def InitUsageConfig():
 			choiceList.append((pathjoin(partition.mountpoint, "logs", ""), normpath(partition.mountpoint)))
 	config.crash.debug_path = ConfigSelection(default="/home/root/logs/", choices=choiceList)
 	config.crash.debug_path.addNotifier(updateDebugPath, immediate_feedback=False)
-	config.crash.skin_error_crash = ConfigYesNo(default=True)
 
 	def updateStackTracePrinter(configElement):
 		from Components.StackTrace import StackTracePrinter
@@ -2514,24 +2219,33 @@ def InitUsageConfig():
 	config.ncaminfo.intervall = ConfigSelectionNumber(min = 1, max = 600, stepwidth = 1, default = 10, wraparound = True)
 	BoxInfo.setItem("NcamInstalled", False)
 
+	def setSoftCSAEnabled(configElement):
+		if BoxInfo.getItem("HasSoftCSA"):
+			fileWriteLine("/sys/module/dmxcsa/parameters/enabled", "1" if configElement.value else "0", source=MODULE_NAME)
+
+	def setSoftCSAPlaybackDelay(configElement):
+		if BoxInfo.getItem("HasSoftCSA"):
+			fileWriteLine("/sys/module/dmxcsa/parameters/delay", str(configElement.value), source=MODULE_NAME)
+
 	config.softcsa = ConfigSubsection()
-	config.softcsa.decoderRelease = ConfigSelection(default=0, choices=[
-			(0, _("Quick")),
-			(1, _("Normal")),
-			(2, _("Aggressive"))
-	])
-	config.softcsa.syncMode = ConfigSelection(default=0, choices=[
-			(0, _("Automatic")),
-			(1, _("Synchronous"))
-	])
-	config.softcsa.waitForDataTimeout = ConfigSelection(
-		default=0,
-		choices=[(0, _("Disabled"))] + [(x, _("%d ms") % x) for x in range(100, 2001, 100)]
+	config.softcsa.enabled = ConfigYesNo(default=True)
+	config.softcsa.enabled.addNotifier(setSoftCSAEnabled)
+	config.softcsa.playbackDelay = ConfigSelection(
+		default=-1,
+		choices=[(0, _("Disabled")), (-1, _("Automatic"))] + [(x, _("%d ms") % x) for x in list(range(250, 2001, 250)) + list(range(2500, 6001, 500))]
 	)
+	config.softcsa.playbackDelay.addNotifier(setSoftCSAPlaybackDelay)
+
+	def setSoftCSABufferTime(configElement):
+		if exists("/sys/module/dmxcsa/parameters/prebuffer"):
+			fileWriteLine("/sys/module/dmxcsa/parameters/prebuffer", str(configElement.value), source=MODULE_NAME)
+
 	config.softcsa.bufferTime = ConfigSelection(
 		default=0,
 		choices=[(0, _("Disabled"))] + [(x, _("%d ms") % x) for x in range(100, 2001, 100)]
 	)
+	config.softcsa.bufferTime.addNotifier(setSoftCSABufferTime)
+	config.softcsa.notifications = ConfigYesNo(default=True)
 
 	config.misc.softcam_streamrelay_url = ConfigIP(default=[127, 0, 0, 1], auto_jump=True)
 	config.misc.softcam_streamrelay_port = ConfigInteger(default=17999, limits=(0, 65535))

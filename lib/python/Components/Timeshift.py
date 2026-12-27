@@ -212,6 +212,8 @@ class InfoBarTimeshift:
 		self.pts_curevent_servicerefname = ""
 		self.pts_curevent_station = ""
 		self.pts_curevent_eventid = None
+		self.pts_curevent_eitbegin = -1  # Unpadded event times for the EIT lookup.
+		self.pts_curevent_eitend = -1
 		harddiskmanager.on_partition_list_change.append(self.ptsPartitionChanged)
 		self.onClose.append(self.ptsStorageClosed)
 		deferToThread(self.saveJournal.recoverMerges).addBoth(self.recoveredTimeshiftMerges)
@@ -599,6 +601,8 @@ class InfoBarTimeshift:
 			self.finishTimeshiftBuffer()
 			if self.switchToLive:
 				self.releaseTimeshiftPlayback()
+			if self.switchToLive and not self.event_changed and not config.timeshift.startDelay.value:
+				self.pts_firstplayable = self.pts_eventcount + 1  # The user ended this time shift: rewinding a later one must not enter it.
 			self.__seekableStatusChanged()
 
 	def activateTimeshiftEnd(self, back=True):  # Activates time shift, and seeks to (almost) the end.
@@ -1201,18 +1205,29 @@ class InfoBarTimeshift:
 		return freespace
 
 	def ptsGetEventInfo(self):
+		# Do not carry an event ID or recording end time across channels without EPG.
+		self.pts_curevent_begin = int(self.pts_starttime)
+		self.pts_curevent_end = 0
+		self.pts_curevent_description = ""
+		self.pts_curevent_eventid = None
+		self.pts_curevent_eitbegin = -1
+		self.pts_curevent_eitend = -1
+		self.pts_curevent_servicerefname = ""
+		self.pts_curevent_station = ""
 		event = None
 		try:
-			serviceref = self.session.nav.getCurrentlyPlayingServiceOrGroup()
-			serviceHandler = eServiceCenter.getInstance()
-			info = serviceHandler.info(serviceref)
-			self.pts_curevent_servicerefname = serviceref.toString()
-			self.pts_curevent_station = info.getName(serviceref)
+			serviceRef = self.session.nav.getCurrentlyPlayingServiceOrGroup()
+			if serviceRef is not None:
+				self.pts_curevent_servicerefname = serviceRef.toString()
+				info = eServiceCenter.getInstance().info(serviceRef)
+				if info:
+					self.pts_curevent_station = info.getName(serviceRef)
 			service = self.session.nav.getCurrentService()
 			info = service and service.info()
 			event = info and info.getEvent(0)
 		except Exception as err:
 			print(f"[Timeshift] Getting event information failed: {err}")
+		self.pts_curevent_name = self.pts_curevent_station or _("Timeshift")
 		if event is not None:
 			curEvent = parseEvent(event)
 			self.pts_curevent_begin = int(curEvent[0])
@@ -1220,6 +1235,8 @@ class InfoBarTimeshift:
 			self.pts_curevent_name = curEvent[2]
 			self.pts_curevent_description = curEvent[3]
 			self.pts_curevent_eventid = curEvent[4]
+			self.pts_curevent_eitbegin = event.getBeginTime()
+			self.pts_curevent_eitend = self.pts_curevent_eitbegin + event.getDuration()
 
 	def ptsFrontpanelActions(self, action=None):
 		if self.session.nav.RecordTimer.isRecording() or BoxInfo.getItem("NumFrontpanelLEDs", 0) == 0:
@@ -1278,8 +1295,6 @@ class InfoBarTimeshift:
 		self.timeshiftRegistry.writeMetadata(entry, content)
 
 	def timeshiftMetadataWritten(self, result, entry):
-		if isinstance(result, int) and result != 0:
-			result = Failure(OSError(_("Unable to write the time shift event information.")))
 		failed = isinstance(result, Failure)
 		entry.pendingWrites -= 1
 		if not entry.pendingWrites:
@@ -1403,7 +1418,14 @@ class InfoBarTimeshift:
 					self.timeshiftRegistry.acquire(entry)
 					entry.pendingWrites += 1
 					entry.sidecarsReady.clear()
-					deferToThread(self.timeshiftRegistry.writeEvent, entry, eEPGCache.getInstance().saveEventToFile, serviceref, self.pts_curevent_eventid, -1, -1).addBoth(self.timeshiftMetadataWritten, entry)
+					arguments = (entry, eEPGCache.getInstance().saveEventToFile, serviceref, self.pts_curevent_eventid, self.pts_curevent_eitbegin, self.pts_curevent_eitend)
+
+					def writeEvent(result):
+						return deferToThread(self.timeshiftRegistry.writeEvent, *arguments)
+
+					# Run the EIT updates of one buffer in submission order, they share one file.
+					deferred = entry.eventWrite.addBoth(writeEvent) if entry.eventWrite else writeEvent(None)
+					entry.eventWrite = deferred.addBoth(self.timeshiftMetadataWritten, entry)
 			except Exception as err:
 				print(f"[Timeshift] Error: {str(err)}")
 

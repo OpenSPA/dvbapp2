@@ -11,6 +11,8 @@ from Components.Sources.StaticText import StaticText
 from Screens.Screen import Screen
 from Tools.ServiceAction import ServiceAction
 
+DEFAULT_SAT_ARCHIVE = "/etc/defaultsat.tar.gz"
+
 config.misc.installwizard = ConfigSubsection()
 config.misc.installwizard.hasnetwork = ConfigBoolean(default=False)
 config.misc.installwizard.ipkgloaded = ConfigBoolean(default=False)
@@ -102,15 +104,19 @@ class WizardInstall(ConfigListScreen, Screen):
 	def run(self):
 		if self.mode == self.STATE_UPDATE and config.misc.installwizard.hasnetwork.value:
 			self.session.open(WizardInstallSmallBox)
-		if self.mode == self.STATE_CHANNELLIST and self.enabled.value and self.channellist_type.value == "default":
-			config.misc.installwizard.channellistdownloaded.value = True
+		if self.mode == self.STATE_CHANNELLIST:
+			config.misc.installwizard.channellistdownloaded.value = False
+			if not self.enabled.value or self.channellist_type.value != "default":
+				return
 			try:
-				with TarFile.open("/etc/defaultsat.tar.gz") as tar:
+				with TarFile.open(DEFAULT_SAT_ARCHIVE) as tar:
 					tar.extractall("/etc/enigma2")
-			except TarError:
-				pass
+			except (OSError, TarError, EOFError) as err:
+				print(f"[WizardInstall] Unable to install the default channel list from '{DEFAULT_SAT_ARCHIVE}': {err}")
+				return
 			eDVBDB.getInstance().reloadServicelist()
 			eDVBDB.getInstance().reloadBouquets()
+			config.misc.installwizard.channellistdownloaded.value = True
 
 
 class WizardInstallSmallBox(Screen):
@@ -130,6 +136,8 @@ class WizardInstallSmallBox(Screen):
 		}, prio=0, description=_("Small Box Preparation Actions"))
 		self["actions"].setEnabled(False)
 		self["status"] = StaticText(_("Updating package list."))
+		self.installFailed = False  # OpenSPA [norhap] check failed packets
+		config.misc.installwizard.ipkgloaded.value = False  # OpenSPA [norhap] check failed packets
 		self.opkgComponent = OpkgComponent()
 		self.opkgComponent.addCallback(self.opkgCallback)
 		self.onLayoutFinish.append(self.layoutFinished)
@@ -141,8 +149,14 @@ class WizardInstallSmallBox(Screen):
 		# print(f"[WizardInstall] opkgCallback DEBUG: event='{self.opkgComponent.getEventText(event)}', parameter='{parameter}'.")
 		match event:
 			case self.opkgComponent.EVENT_REFRESH_DONE:
+				if parameter:  # OpenSPA [norhap] check failed packets
+					self.installFailed = True
 				self["status"].setText(_("Installing package."))
-			case self.opkgComponent.EVENT_ERROR:
+			case self.opkgComponent.EVENT_ERROR | self.opkgComponent.EVENT_SYNTAX_ERROR | self.opkgComponent.EVENT_NETWORK_ERROR | self.opkgComponent.EVENT_OPKG_IN_USE | self.opkgComponent.EVENT_CANT_INSTALL | self.opkgComponent.EVENT_OPKG_MISMATCH:  # OpenSPA [norhap] check failed packets
+				self.installFailed = True  # OpenSPA [norhap] check failed packets
+			case self.opkgComponent.EVENT_COMMAND_ERROR:
+				self.installFailed = True  # OpenSPA [norhap] check failed packets
+				self.opkgComponent.removeCallback(self.opkgCallback)
 				self["status"].setText(_("Package installation failed."))
 				self["actions"].setEnabled(True)
 			case self.opkgComponent.EVENT_INSTALL:
@@ -152,6 +166,10 @@ class WizardInstallSmallBox(Screen):
 			case self.opkgComponent.EVENT_CONFIGURING:
 				self["status"].setText(f"{_('Configuring')}: '{parameter}'.")
 			case self.opkgComponent.EVENT_DONE:
-				config.misc.installwizard.ipkgloaded.value = True
 				self.opkgComponent.removeCallback(self.opkgCallback)
-				self.close()
+				if self.installFailed or self.opkgComponent.lastReturnCode != 0:  # OpenSPA [norhap] check failed packets
+					self["status"].setText(_("Package installation failed."))
+					self["actions"].setEnabled(True)
+				else:
+					config.misc.installwizard.ipkgloaded.value = True
+					self.close()

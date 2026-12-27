@@ -2,7 +2,7 @@ from os import listdir
 from os.path import exists, getmtime, getsize, isdir, join, normpath
 from re import sub
 
-from enigma import ePixmap, eServiceReference, iServiceInformation
+from enigma import ePixmap, eServiceCenter, eServiceReference, iServiceInformation
 
 import NavigationInstance
 from ServiceReference import ServiceReference
@@ -45,14 +45,16 @@ def getDefaultPiconPath():
 
 
 def getPiconPath(mode=None):
-	if config.picon.mode.value:
-		if mode not in ("channelselection", "infobar"):
+	try:
+		if not config.picon.mode.value:
+			return None
+		if mode not in ("channelselection", "infobar", "openwebif"):
 			mode = "infobar"
 		modeValue = getattr(config.picon, mode).value
 		path = getattr(config.picon, f"set{modeValue}").path.value
-		if isdir(path):
-			return path
-	return None
+	except AttributeError:
+		return None
+	return path if isdir(path) else None
 
 
 def initPiconPaths():
@@ -131,7 +133,10 @@ def onPartitionChange(why, part):
 
 
 def findPicon(serviceName, mode=None):
-	key = mode if config.picon.mode.value else None
+	try:
+		key = mode if config.picon.mode.value else None
+	except AttributeError:
+		key = None  # Use the single-path cache when the Picon configuration is incomplete.
 	cachedPath = piconPathCache.get(key)
 	if cachedPath is not None:
 		pngname = join(cachedPath, f"{serviceName}.png")
@@ -152,7 +157,11 @@ def findPicon(serviceName, mode=None):
 
 
 def getChannelSelectionPiconName(serviceName):
-	return getPiconName(serviceName, mode="channelselection")
+	return getDABCachedImage(serviceName) or getPiconName(serviceName, mode="channelselection")
+
+
+def getOpenWebifPiconName(serviceName):
+	return getPiconName(serviceName, mode="openwebif")
 
 
 def getPiconName(serviceName, mode=None):
@@ -174,6 +183,15 @@ def getPiconName(serviceName, mode=None):
 			legacyName = sub("[^a-z0-9]", "", utf8Name.replace("&", "and").replace("+", "plus").replace("*", "star").replace(_("(TV)"), "").replace(_("(Radio)"), "").replace("remote", "").lower())  # legacy ascii service name picons
 			pngname = findPicon(utf8Name, mode) or legacyName and findPicon(legacyName, mode) or findPicon(sub(r"(fhd|uhd|hd|sd|4k)$", "", utf8Name).strip(), mode) or legacyName and findPicon(sub(r"(fhd|uhd|hd|sd|4k)$", "", legacyName).strip(), mode)
 	return pngname
+
+
+def getDABCachedImage(serviceName):
+	ref = eServiceReference(serviceName or "")
+	if ref.type != eServiceReference.idServiceDAB:
+		return ""
+	info = eServiceCenter.getInstance().info(ref)
+	image = info and info.getInfoString(ref, iServiceInformation.sTagImage) or ""
+	return image if image and exists(image) else ""
 
 
 def getDABImage(serviceName):
@@ -225,7 +243,7 @@ class Picon(Renderer):
 			pngname = ""
 			match what[0]:
 				case 1 | 3:
-					pngname = getDABImage(self.source.text) or getPiconName(self.source.text, self.mode)
+					pngname = getDABImage(self.source.text) or getDABCachedImage(self.source.text) or getPiconName(self.source.text, self.mode)
 					if not exists(pngname):  # No picon for service found
 						pngname = self.defaultpngname
 					if not config.usage.showpicon.value:

@@ -1,6 +1,4 @@
 #include <lib/service/servicedvbrecord.h>
-#include <lib/dvb/csasession.h>
-#include <lib/dvb/csaengine.h>
 #include <lib/dvb/cahandler.h>
 #include <lib/base/cfile.h>
 #include <lib/base/eerror.h>
@@ -10,6 +8,7 @@
 #include <lib/base/nconfig.h>
 #include <lib/base/httpstream.h>
 #include <fcntl.h>
+#include <time.h>
 
 	/* for cutlist */
 #include <byteswap.h>
@@ -53,6 +52,9 @@ eDVBServiceRecord::eDVBServiceRecord(const eServiceReferenceDVB &ref, bool isstr
 	CONNECT(m_event_handler.m_eit_changed, eDVBServiceRecord::gotNewEvent);
 	m_eit_retry_timer = eTimer::create(eApp);
 	CONNECT(m_eit_retry_timer->timeout, eDVBServiceRecord::retryEitSave);
+	m_programInfoRetryTimer = eTimer::create(eApp);
+	CONNECT(m_programInfoRetryTimer->timeout, eDVBServiceRecord::retryProgramInfo);
+	m_programInfoRetries = 0;
 	m_state = stateIdle;
 	m_want_record = 0;
 	m_record_ecm = false;
@@ -69,9 +71,6 @@ eDVBServiceRecord::eDVBServiceRecord(const eServiceReferenceDVB &ref, bool isstr
 	m_simulate = false;
 	m_last_event_id = -1;
 	m_serviceType = eDVBServicePMTHandler::recording;
-
-	// Software descrambling initialization
-	m_use_software_descramble = false;
 }
 
 eDVBServiceRecord::~eDVBServiceRecord()
@@ -106,11 +105,25 @@ void eDVBServiceRecord::serviceEvent(int event)
 	case eDVBServicePMTHandler::eventTuneFailed:
 	{
 		eDebug("[eDVBServiceRecord] record failed to tune");
+#ifdef GTX_DVB_AV
+		if (m_pvr_descramble) {
+			m_error = errTuneFailed;
+			m_event((iRecordableService*)this, evRecordFailed);
+			break;
+		}
+#endif
 		m_event((iRecordableService*)this, evTuneFailed);
 		break;
 	}
 	case eDVBServicePMTHandler::eventNewProgramInfo:
 	{
+		if (m_service_handler.isPmtReady())
+		{
+			m_programInfoRetryTimer->stop();
+			if (m_programInfoRetries)
+				eDebug("[eDVBServiceRecord] programme information recovered for %s after %u retries", m_ref.toString().c_str(), m_programInfoRetries);
+			m_programInfoRetries = 0;
+		}
 		// eDebug("[eDVBServiceRecord] eventNewProgramInfo m_state=%d / m_want_record=%d / m_pvr_descramble=%d", m_state, m_want_record, m_pvr_descramble);
 		if (m_state == stateIdle)
 			doPrepare();
@@ -124,6 +137,17 @@ void eDVBServiceRecord::serviceEvent(int event)
 		m_event((iRecordableService*)this, evNewProgramInfo);
 		break;
 	}
+	case eDVBServicePMTHandler::eventNoPAT:
+	case eDVBServicePMTHandler::eventNoPATEntry:
+	case eDVBServicePMTHandler::eventNoPMT:
+		if (m_state == statePrepared && !m_simulate && !m_streaming && m_ref.path.empty()
+			&& !m_service_handler.isPmtReady() && !m_programInfoRetryTimer->isActive())
+		{
+			eWarning("[eDVBServiceRecord] programme information unavailable for %s (event %d)", m_ref.toString().c_str(), event);
+			// Leave the table callback before replacing readers or reporting terminal failure.
+			m_programInfoRetryTimer->start(1000, true);
+		}
+		break;
 	case eDVBServicePMTHandler::eventMisconfiguration:
 		m_error = errMisconfiguration;
 		m_event((iRecordableService*)this, evTuneFailed);
@@ -261,45 +285,31 @@ RESULT eDVBServiceRecord::start(bool simulate)
 RESULT eDVBServiceRecord::stop()
 {
 	int result = 0;
+	m_programInfoRetryTimer->stop();
+	m_want_record = 0;
 	m_eit_retry_timer->stop();
 	m_eitFilename.clear();
 
 	if (!m_simulate)
 		eDebug("[eDVBServiceRecord] stop recording!");
 
-	// Stop the recorder thread FIRST to prevent race condition:
-	// The thread accesses m_serviceDescrambler without synchronization,
-	// so we must ensure it's not running before we release the CSA session.
+	// Stop the recorder thread before closing the target and saving the cutlist.
 	if (m_state == stateRecording && m_record)
 	{
 		result = m_record->stop();
 	}
 
-	// Now safe to remove descrambler and release session
-	if (m_csa_session && m_record)
+	// The target may have been opened while still waiting for programme information.
+	if (m_target_fd >= 0)
 	{
-		eDebug("[eDVBServiceRecord] Removing CSA session from recorder");
-		m_record->setDescrambler(nullptr);
-	}
-
-	// Free CSA session if used
-	if (m_csa_session)
-	{
-		eDebug("[eDVBServiceRecord] Releasing CSA session");
-		m_csa_session = nullptr;
-		m_use_software_descramble = false;
+		if (::close(m_target_fd) < 0)
+			result = -1;
+		m_target_fd = -1;
 	}
 
 	// Recording already stopped above
 	if (m_state == stateRecording)
 	{
-		if (m_target_fd >= 0)
-		{
-			if (::close(m_target_fd) < 0)
-				result = -1;
-			m_target_fd = -1;
-		}
-
 		// .sc may be unreadable after a write error, mmap access would crash
 		if (!result && !m_write_error)
 			saveCutlist();
@@ -312,6 +322,8 @@ RESULT eDVBServiceRecord::stop()
 		m_record = 0;
 		m_state = stateIdle;
 	}
+	m_service_handler.free();
+	m_tuned = 0;
 	m_event((iRecordableService*)this, evRecordStopped);
 	if (result)
 		m_event((iRecordableService*)this, evRecordWriteError);
@@ -325,6 +337,7 @@ int eDVBServiceRecord::doPrepare()
 
 	if (m_state == stateIdle)
 	{
+		m_programInfoRetries = 0;
 
 		if(tryFallbackTuner(/*REF*/m_ref, /*REF*/m_is_stream_client, m_is_pvr, m_simulate))
 			eDebug("[eDVBServiceRecord] fallback tuner selected");
@@ -405,57 +418,26 @@ int eDVBServiceRecord::doPrepare()
 	return 0;
 }
 
-// Called to setup software descrambling for recording
-int eDVBServiceRecord::setupSoftwareDescrambler(eDVBServicePMTHandler::program& program)
+void eDVBServiceRecord::retryProgramInfo()
 {
-	// libdvbcsa missing -> software descrambling not possible, skip all setup
-	if (!eDVBCSAEngine::isAvailable())
-		return -1;
+	if (m_state != statePrepared || m_simulate || m_streaming || !m_ref.path.empty() || m_service_handler.isPmtReady())
+		return;
 
-	eDebug("[eDVBServiceRecord] Setting up CSA session for recording");
-
-	// Create session for recording (no decoder needed)
-	eServiceReferenceDVB ref(m_ref);
-	m_csa_session = new eDVBCSASession(ref);
-	if (!m_csa_session)
+	if (m_programInfoRetries < 2)
 	{
-		eWarning("[eDVBServiceRecord] Failed to create CSA session");
-		return -1;
+		++m_programInfoRetries;
+		eWarning("[eDVBServiceRecord] retrying programme information for %s (%u/2)", m_ref.toString().c_str(), m_programInfoRetries);
+		if (m_service_handler.retryProgramInfo())
+			m_programInfoRetryTimer->start(1000, true);
+		return;
 	}
 
-	// Initialize session - connects to CAHandler for CW reception
-	if (!m_csa_session->init())
-	{
-		eWarning("[eDVBServiceRecord] Failed to initialize CSA session");
-		m_csa_session = nullptr;
-		return -2;
-	}
-
-	// Start ECM monitor for CSA-ALT detection and ecm_mode extraction
-	// This is needed for timer recordings where no Live-TV is running
-	if (!program.caids.empty())
-	{
-		ePtr<iDVBDemux> demux;
-		if (m_service_handler.getDataDemux(demux) == 0 && demux)
-		{
-			uint16_t ecm_pid = program.caids.front().capid;
-			uint16_t caid = program.caids.front().caid;
-			eDebug("[eDVBServiceRecord] Requesting ECM monitor on PID %d, CAID 0x%04X", ecm_pid, caid);
-			m_csa_session->startECMMonitor(demux, ecm_pid, caid);
-		}
-	}
-
-	// Activate session immediately - recording can't wait for ECM analysis
-	// If cache has CSA-ALT info, ecm_mode will be used from cache
-	// Otherwise default ecm_mode is used until first ECM arrives
-	m_csa_session->forceActivate();
-
-	eDebug("[eDVBServiceRecord] CSA session activated for recording");
-
-	// No startup buffering for recording (data goes directly to file)
-
-	m_use_software_descramble = true;
-	return 0;
+	// Event consumers may release their last reference to this recording.
+	ePtr<eDVBServiceRecord> self = this;
+	eWarning("[eDVBServiceRecord] recording failed: programme information unavailable for %s", m_ref.toString().c_str());
+	m_error = errNoProgramInfo;
+	stop();
+	m_event((iRecordableService*)this, evRecordFailed);
 }
 
 int eDVBServiceRecord::doRecord()
@@ -558,23 +540,6 @@ int eDVBServiceRecord::doRecord()
 			}
 			else
 				m_record->setServiceFilter(program.serviceId, program.pmtPid, m_service_handler.hasSharedPmtPid(program.pmtPid));
-
-			// Check if channel needs software descrambling
-			bool is_encrypted = program.isCrypted();
-			if (is_encrypted && !m_use_software_descramble)
-			{
-				eDebug("[eDVBServiceRecord] Channel is encrypted, setting up software descrambler");
-				setupSoftwareDescrambler(program);
-
-				// Always attach descrambler immediately
-				// - For algo=3 channels: will descramble when keys arrive
-				// - For CI channels: PASSTHROUGH mode, but TSC bits get cleared
-				if (m_csa_session)
-				{
-					eDebug("[eDVBServiceRecord] Attaching CSA session to recorder");
-					m_record->setDescrambler(static_cast<iServiceScrambled*>(m_csa_session.operator->()));
-				}
-			}
 
 			std::set<int> pids_to_record;
 
@@ -754,6 +719,21 @@ int eDVBServiceRecord::doRecord()
 					return m_error;
 				}
 				m_state = stateRecording;
+				if (!m_is_pvr)
+				{
+					// Store the actual start, after tuning and recorder startup succeeded.
+					// Offline descrambling must retain the original recording's timestamp.
+					const time_t startTime = time(nullptr);
+					eDVBMetaParser meta;
+					if (meta.parseMeta(m_filename))
+						eWarning("[eDVBServiceRecord] unable to read recording start metadata for '%s'", m_filename.c_str());
+					else
+					{
+						meta.m_time_create = startTime;
+						if (meta.updateMeta(m_filename))
+							eWarning("[eDVBServiceRecord] unable to save recording start metadata for '%s'", m_filename.c_str());
+					}
+				}
 			}
 		}
 	}

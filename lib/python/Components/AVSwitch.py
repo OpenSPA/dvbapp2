@@ -1,5 +1,5 @@
 from os import W_OK, access
-from os.path import exists
+from os.path import exists, join
 from time import sleep
 
 from enigma import eAVControl, getDesktop
@@ -12,6 +12,8 @@ from Tools.Directories import fileReadLine, fileWriteLine
 MODULE_NAME = __name__.split(".")[-1]
 AMLOGIC = BoxInfo.getItem("AmlogicFamily")
 MACHINEBUILD = BoxInfo.getItem("machinebuild")
+AMLOGIC_SM1 = BoxInfo.getItem("AmlogicSM1")
+DREAM_AMLOGIC_SM1 = AMLOGIC_SM1 or BoxInfo.getItem("DreamOneTwo")
 
 config.av = ConfigSubsection()
 config.av.edid_override = ConfigYesNo(default=False)
@@ -325,11 +327,14 @@ def InitAVSwitch():
 	else:
 		config.av.bypass_edid_checking = ConfigNothing()
 	colorspace = fileReadLine("/proc/stb/video/hdmi_colorspace", default=None, source=MODULE_NAME)
-	colorspace = colorspace.split() if colorspace else False
+	colorspace = colorspace.split() if colorspace else AMLOGIC_SM1
 	BoxInfo.setItem("havecolorspace", colorspace)
 	if colorspace:
 		def setHDMIColorspace(configElement):
-			fileWriteLine("/proc/stb/video/hdmi_colorspace", configElement.value, source=MODULE_NAME)
+			if AMLOGIC_SM1:
+				eAVControl.getInstance().setHDMIColorspace(configElement.value)
+			else:
+				fileWriteLine("/proc/stb/video/hdmi_colorspace", configElement.value, source=MODULE_NAME)
 		if MACHINEBUILD in ("vusolo4k", "vuuno4k", "vuuno4kse", "vuultimo4k", "vuduo4k", "vuduo4kse"):
 			default = "Edid(Auto)"
 			choiceList = [
@@ -404,11 +409,11 @@ def InitAVSwitch():
 	else:
 		config.av.boxmode = ConfigNothing()
 	colorDepth = fileReadLine("/proc/stb/video/hdmi_colordepth", default=None, source=MODULE_NAME)
-	colorDepth = colorDepth.split() if colorDepth else MACHINEBUILD in ("dreamone", "dreamtwo")
+	colorDepth = colorDepth.split() if colorDepth else DREAM_AMLOGIC_SM1
 	BoxInfo.setItem("havehdmicolordepth", colorDepth)
 	if colorDepth:
 		def setColorDepth(configElement):
-			if MACHINEBUILD in ("dreamone", "dreamtwo"):
+			if DREAM_AMLOGIC_SM1:
 				eAVControl.getInstance().setHDMIColordepth(configElement.value)
 			else:
 				fileWriteLine("/proc/stb/video/hdmi_colordepth", configElement.value, source=MODULE_NAME)
@@ -457,7 +462,8 @@ def InitAVSwitch():
 		config.av.sync_mode.addNotifier(setSyncMode)
 	else:
 		config.av.sync_mode = ConfigNothing()
-	AMLHDRSupport = exists("/sys/class/amhdmitx/amhdmitx0/config")
+	# In the driver of AmlogicSM1 (linux-gtx) this file takes test commands: "hlg..." and "hdr..." are sent to the TV at once, whatever is on. It follows the picture by itself.
+	AMLHDRSupport = exists("/sys/class/amhdmitx/amhdmitx0/config") and not AMLOGIC_SM1
 	BoxInfo.setItem("haveamlhdrsupport", AMLHDRSupport)
 	if AMLHDRSupport:
 		def setAMLHDR10(configElement):
@@ -558,10 +564,10 @@ def InitAVSwitch():
 				("2", _("Bluetooth"))
 			])
 		else:
-			config.av.audio_source = ConfigSelection(default="pcm", choices=[
-				("pcm", "PCM"),
-				("spdif", "S/PDIF")
-			])
+			# the driver lists its sources; the WeTek Play2 adds bluetooth
+			names = {"pcm": "PCM", "spdif": "S/PDIF", "bluetooth": _("Bluetooth")}
+			sources = fileReadLine("/proc/stb/hdmi/audio_source_choices", default="pcm spdif", source=MODULE_NAME).split()
+			config.av.audio_source = ConfigSelection(default="pcm", choices=[(x, names.get(x, x)) for x in sources])
 		config.av.audio_source.addNotifier(setAudioSource)
 	else:
 		config.av.audio_source = ConfigNothing()
@@ -609,6 +615,18 @@ def InitAVSwitch():
 		config.av.autovolume.addNotifier(setAutoVolume)
 	else:
 		config.av.autovolume = ConfigNothing()
+	def setAudioMode(mode, value):
+		path = join("/var/run", f"gtx-audio-{mode}") if AMLOGIC_SM1 else join("/proc/stb/audio", mode)
+		fileWriteLine(path, value, source=MODULE_NAME)
+
+	if AMLOGIC_SM1:
+		def setHdmiAudioEnabled(configElement):
+			eAVControl.getInstance().setHdmiAudioEnabled(configElement.value)
+
+		BoxInfo.setItem("CanSwitchHdmiAudio", True)
+		config.av.hdmiAudioEnabled = ConfigYesNo(default=True)
+		config.av.hdmiAudioEnabled.addNotifier(setHdmiAudioEnabled)
+
 	multiChannel = access("/proc/stb/audio/multichannel_pcm", W_OK)
 	BoxInfo.setItem("supportPcmMultichannel", multiChannel)
 	if multiChannel:
@@ -630,7 +648,9 @@ def InitAVSwitch():
 	BoxInfo.setItem("CanDownmixAC3", downmixAC3)
 	if downmixAC3:
 		def setAC3Downmix(configElement):
-			if AMLOGIC:
+			if AMLOGIC_SM1:
+				setAudioMode("ac3", "downmix" if configElement.value else "passthrough")
+			elif AMLOGIC:
 				fileWriteLine("/sys/class/audiodsp/digital_raw", configElement.value, source=MODULE_NAME)
 			else:
 				value = configElement.value and "downmix" or "passthrough"
@@ -651,7 +671,7 @@ def InitAVSwitch():
 				("multichannel", _("Convert to multi-channel PCM")),
 				("hdmi_best", _("Use best / Controlled by HDMI"))
 			])
-		elif MACHINEBUILD in ("dreamone", "dreamtwo"):
+		elif BoxInfo.getItem("DreamOneTwo"):
 			config.av.downmix_ac3 = ConfigSelection(default="0", choices=[
 				("0", _("Downmix")),
 				("1", _("Pass-through")),
@@ -664,12 +684,12 @@ def InitAVSwitch():
 		config.av.downmix_ac3 = ConfigNothing()
 	AC3plusTranscode = fileReadLine("/proc/stb/audio/ac3plus_choices", default=None, source=MODULE_NAME)
 	AC3plusTranscode = AC3plusTranscode.split() if AC3plusTranscode else False
-	if not AC3plusTranscode and MACHINEBUILD in ("dreamone", "dreamtwo"):
+	if not AC3plusTranscode and DREAM_AMLOGIC_SM1:
 		AC3plusTranscode = ["downmix", "passthrough", "hdmi_best", "force_ac3"]
 	BoxInfo.setItem("CanAC3plusTranscode", AC3plusTranscode)
 	if AC3plusTranscode:
 		def setAC3plusTranscode(configElement):
-			fileWriteLine("/proc/stb/audio/ac3plus", configElement.value, source=MODULE_NAME)
+			setAudioMode("ac3plus", configElement.value)
 		if MACHINEBUILD in ("dm900", "dm920", "dm7080", "dm820", "dm520"):
 			choiceList = [
 					("use_hdmi_caps", _("Controlled by HDMI")),
@@ -686,7 +706,7 @@ def InitAVSwitch():
 					("multichannel", _("Convert to multi-channel PCM")),
 					("force_dts", _("Convert to DTS"))
 				]
-		elif MACHINEBUILD in ("dreamone", "dreamtwo"):
+		elif DREAM_AMLOGIC_SM1:
 			choiceList = [
 					("hdmi_best", _("Use best / Controlled by HDMI")),
 					("passthrough", _("Pass-through")),
@@ -698,34 +718,41 @@ def InitAVSwitch():
 					("use_hdmi_caps", _("Controlled by HDMI")),
 					("force_ac3", _("Convert to AC3"))
 				]
-		config.av.transcodeac3plus = ConfigSelection(default="force_ac3", choices=choiceList)
-		if MACHINEBUILD not in ("dreamone", "dreamtwo"):
-			config.av.transcodeac3plus.addNotifier(setAC3plusTranscode)
-	AC4 = MACHINEBUILD in ("dreamone", "dreamtwo")
+		choiceList = [x for x in choiceList if x[0] in AC3plusTranscode] or choiceList  # Only offer modes the driver reports.
+		default = "force_ac3" if "force_ac3" in [x[0] for x in choiceList] else choiceList[0][0]
+		config.av.transcodeac3plus = ConfigSelection(default=default, choices=choiceList)
+		config.av.transcodeac3plus.addNotifier(setAC3plusTranscode)
+	AC4 = DREAM_AMLOGIC_SM1
 	BoxInfo.setItem("CanAC4", AC4)
 	if AC4:
+		def setAC4(configElement):
+			setAudioMode("ac4", configElement.value)
+
 		config.av.ac4 = ConfigSelection(default="hdmi_best", choices=[
 			("hdmi_best", _("Use best / Controlled by HDMI")),
 			("passthrough", _("Pass-through")),
 			("downmix", _("Downmix"))
 		])
+		config.av.ac4.addNotifier(setAC4)
 	else:
 		config.av.ac4 = ConfigNothing()
 	dtsHD = fileReadLine("/proc/stb/audio/dtshd_choices", default=None, source=MODULE_NAME)
 	dtsHD = dtsHD.split() if dtsHD else False
-	if not dtsHD and MACHINEBUILD in ("dreamone", "dreamtwo"):
+	if not dtsHD and DREAM_AMLOGIC_SM1:
 		dtsHD = ["downmix", "passthrough", "hdmi_best"]
+	if AMLOGIC_SM1 and "dts_core" not in dtsHD:
+		dtsHD.append("dts_core")
 	BoxInfo.setItem("CanDTSHD", dtsHD)
 	if dtsHD:
 		def setDTSHD(configElement):
-			fileWriteLine("/proc/stb/audio/dtshd", configElement.value, source=MODULE_NAME)
+			setAudioMode("dtshd", configElement.value)
 		if MACHINEBUILD in ("dm7080", "dm820"):
 			default = "use_hdmi_caps"
 			choiceList = [
 				("use_hdmi_caps", _("Controlled by HDMI")),
 				("force_dts", _("Convert to DTS"))
 			]
-		elif MACHINEBUILD in ("dreamone", "dreamtwo"):
+		elif DREAM_AMLOGIC_SM1:
 			default = "downmix"
 			choiceList = [
 				("hdmi_best", _("Use best / Controlled by HDMI")),
@@ -736,21 +763,30 @@ def InitAVSwitch():
 			default = "downmix"
 			choiceList = [
 				("downmix", _("Downmix")),
+				("passthrough", _("Pass-through")),
 				("force_dts", _("Convert to DTS")),
 				("use_hdmi_caps", _("Controlled by HDMI")),
 				("multichannel", _("Convert to multi-channel PCM")),
 				("hdmi_best", _("Use best / Controlled by HDMI"))
 			]
+		if AMLOGIC_SM1:
+			choiceList.insert(2, ("dts_core", _("DTS Digital Surround (DTS Core)")))
+		choiceList = [x for x in choiceList if x[0] in dtsHD] or choiceList  # Only offer modes the driver reports.
+		if default not in [x[0] for x in choiceList]:
+			default = choiceList[0][0]
 		config.av.dtshd = ConfigSelection(default=default, choices=choiceList)
-		if MACHINEBUILD not in ("dreamone", "dreamtwo"):
-			config.av.dtshd.addNotifier(setDTSHD)
-	if MACHINEBUILD in ("dreamone", "dreamtwo"):
+		config.av.dtshd.addNotifier(setDTSHD)
+	if DREAM_AMLOGIC_SM1:
+		def setTrueHD(configElement):
+			setAudioMode("truehd", configElement.value)
+
 		BoxInfo.setItem("CanTrueHD", ["downmix", "passthrough", "hdmi_best"])
 		config.av.truehd = ConfigSelection(default="downmix", choices=[
 			("hdmi_best", _("Use best / Controlled by HDMI")),
 			("passthrough", _("Pass-through")),
 			("downmix", _("Downmix"))
 		])
+		config.av.truehd.addNotifier(setTrueHD)
 	else:
 		BoxInfo.setItem("CanTrueHD", False)
 	wmaPro = fileReadLine("/proc/stb/audio/wmapro_choices", default=None, source=MODULE_NAME)
@@ -819,7 +855,8 @@ def InitAVSwitch():
 		aacTranscodeAll = [
 			("off", _("Off")),
 			("ac3", "AC3"),
-			("dts", "DTS")
+			("dts", "DTS"),
+			("force_ac3", _("Convert to AC3"))
 		]
 		# The translation text must look exactly like the read value. It is then adjusted with the PO file.
 		aactranscodeChoices = fileReadLine("/proc/stb/audio/aac_transcode_choices", default=None, source=MODULE_NAME)
@@ -829,17 +866,16 @@ def InitAVSwitch():
 		print(f"[AVSwitch] aactranscodeChoices choices={aactranscodeChoices}, default={default}.")
 	else:
 		aacTranscode = False
-	if not aacTranscode and MACHINEBUILD in ("dreamone", "dreamtwo"):
+	if not aacTranscode and DREAM_AMLOGIC_SM1:
 		aacTranscode = [("off", _("Off")), ("force_ac3", _("Convert to AC3"))]
 		default = "off"
 	BoxInfo.setItem("CanAACTranscode", aacTranscode)
 	if aacTranscode:
 		def setAACTranscode(configElement):
-			fileWriteLine("/proc/stb/audio/aac_transcode", configElement.value, source=MODULE_NAME)
+			setAudioMode("aac_transcode", configElement.value)
 
 		config.av.transcodeaac = ConfigSelection(default=default, choices=aacTranscode)
-		if MACHINEBUILD not in ("dreamone", "dreamtwo"):
-			config.av.transcodeaac.addNotifier(setAACTranscode)
+		config.av.transcodeaac.addNotifier(setAACTranscode)
 	else:
 		config.av.transcodeaac = ConfigNothing()
 	btAudio = fileReadLine("/proc/stb/audio/btaudio", default=None, source=MODULE_NAME)
@@ -1208,6 +1244,24 @@ class AVSwitchBase:
 	def setVideoModeDirect(self, mode):
 		eAVControl.getInstance().setVideoMode(mode)
 
+	def matchFrameRate(self, port, mode, rate, frameRate):
+		if port != "HDMI" or rate not in ("auto", "multi"):
+			return False
+		match frameRate:
+			case 23976 | 24000:
+				refresh = 24 if rate == "auto" else 60
+			case 25000 | 50000:
+				refresh = 50
+			case 29970 | 30000 | 59940 | 60000:
+				refresh = 60
+			case _:
+				return False
+		target = self.rates.get(mode, {}).get(rate, {}).get(refresh)
+		if target and target in self.modes_preferred:
+			eAVControl.getInstance().setMatchedVideoMode(target, frameRate in (23976, 29970, 59940))
+			return True
+		return False
+
 	def setMode(self, port, mode, rate, force=None):
 		print(f"[AVSwitch] Setting mode for port '{port}', mode '{mode}', rate '{rate}'.")
 		modes = self.rates[mode][rate]
@@ -1223,7 +1277,8 @@ class AVSwitchBase:
 			mode24 = mode60
 			if force == 50:
 				mode24 = mode50
-		eAVControl.getInstance().setVideoModeMulti(mode50, mode60, mode24, 1)
+		if not (AMLOGIC_SM1 and force is None and config.av.autores.value == "disabled" and self.matchFrameRate(port, mode, rate, eAVControl.getInstance().getFrameRate(0))):
+			eAVControl.getInstance().setVideoModeMulti(mode50, mode60, mode24, 1)
 		if eAVControl.getInstance().hasVideoAxis():
 			limits = [int(x) for x in eAVControl.getInstance().getVideoAxis(mode).split()]
 			config.osd.dst_left.setChoices(default=limits[0], first=limits[0] - 255, last=limits[0] + 255)

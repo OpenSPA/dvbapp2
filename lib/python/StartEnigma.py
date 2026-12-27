@@ -144,8 +144,6 @@ class Session:
 		return self.doInstantiateDialog(screen, arguments, kwargs, self.desktop)
 
 	def deleteDialog(self, screen):
-		if screen in self.allDialogs:
-			self.allDialogs.remove(screen)
 		screen.hide()
 		screen.doClose()
 
@@ -460,6 +458,8 @@ def runScreenTest():
 	CiHandler.setSession(session)
 	from Components.RTLSDR import initRTLSDR
 	initRTLSDR(session)
+	from Components.SoftCSANotify import initSoftCSANotify
+	initSoftCSANotify(session)
 	from Screens.SwapManager import SwapAutostart
 	SwapAutostart()
 	enigma.eProfileWrite("Processing Screen")
@@ -500,7 +500,7 @@ def runScreenTest():
 	modalMessagebox = ModalMessageBox(session)  # noqa F841
 	enigma.eProfileWrite("PowerKey")
 	power = PowerKey(session)  # noqa F841
-	if enigma.getVFDSymbolsPoll():
+	if enigma.getVFDSymbolsPoll() or (BOX_TYPE == "gtcombo" and exists("/sys/class/leds/gtcombo::iptv/brightness")):
 		enigma.eProfileWrite("VFDSymbolsCheck")
 		from Components.VfdSymbols import SymbolsCheck
 		SymbolsCheck(session)
@@ -535,6 +535,10 @@ def runScreenTest():
 	ormTimer = enigma.eTimer()  # ORM, started by enigma2.sh, learns that the main loop runs.
 	ormTimer.callback.append(lambda: enigma.eProfileNotify("ready"))
 	ormTimer.start(0, True)
+	# OpenSPA [norhap] Network configuration was loaded before plugins; notify them after the session is ready.
+	networkPluginTimer = enigma.eTimer()
+	networkPluginTimer.callback.append(lambda: networkManager.notifyNetworkPlugins(True))
+	networkPluginTimer.start(0, True)
 	from Tools.StartupTasks import startupTasks  # Enigma's timer bindings and the session must exist first.
 	startupTasks.start()
 	runReactor()

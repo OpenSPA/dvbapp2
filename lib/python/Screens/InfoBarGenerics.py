@@ -1096,11 +1096,13 @@ class SeekBar(Screen):
 			if not self.seek:
 				print("[InfoBarGenerics] SeekBar: The current service does not support seeking!")
 				self.close()
+				return
 			if self.seek.isCurrentlySeekable() in (1, 3) and serviceReference.type == 1:  # 0=Not seek-able, 1=Blu-ray, 3=Fully seek-able. Type == 1 solves an issue in GStreamer where all media is always seek-able!
 				self.seekable = True
 		else:
 			print("[InfoBarGenerics] SeekBar: There is no current service so there is nothing to seek!")
 			self.close()
+			return
 		self.length = self.seek.getLength()[1] if serviceReference.getPath() else None
 		self.eventTracker = ServiceEventTracker(screen=self, eventmap={
 			iPlayableService.evEOF: self.endOfFile
@@ -1505,6 +1507,8 @@ class InfoBarSeek:
 				# print("resolved to PLAY")
 				self.activityTimer.start(int(config.seek.withjumps_repeat_ms.getValue()), False)
 				pauseable.unpause()
+		# Also when a new service starts playing after a pause.
+		BoxInfo.setMutableItem("StatePlayPause", self.seekstate == self.SEEK_STATE_PAUSE)
 		for c in self.onPlayStateChanged:
 			c(self.seekstate)
 		self.checkSkipShowHideLock()
@@ -2818,12 +2822,13 @@ class InfoBarChannelSelection:
 		# instantiate forever
 		####### OPENSPA [morser] Support NewChannelSelection #####################################
 		try:
-			if config.misc.spazeChannelSelection.value:
-				from Screens.newChannelSelection import newChannelSelection
-				self.servicelist = self.session.instantiateDialog(newChannelSelection)
+			if config.misc.spazeChannelSelection.value and not config.usage.standardchannelselection.value:
+				from Screens.ChannelSelectionDAB import ChannelSelectionDAB
+				self.servicelist = self.session.instantiateDialog(ChannelSelectionDAB)
 			else:
 				self.servicelist = self.session.instantiateDialog(ChannelSelection)
-		except:
+		except Exception as error:
+			print(f"[InfoBarChannelSelection] Failed to create the requested channel list: {error}. Using the standard list.")
 			self.servicelist = self.session.instantiateDialog(ChannelSelection)
 		##########################################################################################3
 
@@ -3642,6 +3647,7 @@ class InfoBarRdsDecoder:
 		self.rds_display.setAnimationMode(0)
 		self.dab_slide_display.reserveRadioTextArea(self.rds_display)
 		self.rds_display.onLayoutFinish.append(self.dab_slide_display.reserveRadioTextArea)
+		self.connectRadioOverlays()
 		self.rass_interactive = None
 		self.__event_tracker = ServiceEventTracker(screen=self, eventmap={
 			iPlayableService.evEnd: self.__serviceStopped,
@@ -3653,6 +3659,30 @@ class InfoBarRdsDecoder:
 		self["RdsActions"].setEnabled(False)
 		self.onLayoutFinish.append(self.rds_display.updateVisibility)
 		self.rds_display.onRassInteractivePossibilityChanged.append(self.RassInteractivePossibilityChanged)
+
+	def connectRadioOverlays(self):
+		channelList = self.servicelist
+		if "DabImage" not in channelList:
+			print(f"[InfoBarRdsDecoder] {type(channelList).__name__} has no DabImage; embedded DAB slides are unavailable.")
+		channelList.onShow.append(boundFunction(self.showChannelListRadio, channelList))
+		channelList.onLayoutFinish.append(self.updateChannelListRadio)
+		channelList.onHide.append(boundFunction(self.setRadioListVisible, False))
+
+	def showChannelListRadio(self, channelList):
+		picture = channelList.get("DabImage")
+		self.setRadioListVisible(True, picture if picture and picture.skinAttributes else None)
+
+	def updateChannelListRadio(self):
+		channelList = self.servicelist
+		if channelList.execing and channelList.shown:
+			self.showChannelListRadio(channelList)
+			picture = channelList.get("DabImage")
+			if picture and picture.skinAttributes:
+				self.dab_slide_display.slideshowChanged()
+
+	def setRadioListVisible(self, visible, picture=None):
+		self.rds_display.setSuppressed(visible)
+		self.dab_slide_display.setRadioListVisible(visible, picture)
 
 	def RassInteractivePossibilityChanged(self, state):
 		self["RdsActions"].setEnabled(state)
@@ -4148,13 +4178,10 @@ class InfoBarInstantRecord:
 			self.stopDeleteAllCurrentRecordings(items)
 		elif answer[1] in ("indefinitely", "manualduration", "manualendtime", "event"):
 			if len(items) >= 2 and BoxInfo.getItem("ChipsetString") in ("meson-6", "meson-64"):
-				Notifications.AddNotification(MessageBox, _("Sorry it is only possible to record 2 channels at once!"), MessageBox.TYPE_ERROR, timeout=5)
+				Notifications.AddNotification(MessageBox, _("Sorry, it is only possible to record 2 channels at once!"), MessageBox.TYPE_ERROR, timeout=5)
 				return
-			self.startInstantRecording(limitEvent=answer[1] in ("event", "manualendtime") or False)
-			if answer[1] == "manualduration":
-				self.changeDuration(len(self.recording) - 1)
-			elif answer[1] == "manualendtime":
-				self.changeEndTime(len(self.recording) - 1)
+			self.startInstantRecording(limitEvent=answer[1] in ("event", "manualendtime") or False,
+				onStarted=boundFunction(self._instantRecordingStarted, answer[1]))
 		elif answer[1] == "savetimeshift":
 			if self.isSeekable() and self.pts_eventcount != self.pts_currplaying:
 				InfoBarTimeshift.SaveTimeshift(self, timeshiftfile="pts_livebuffer_%s" % self.pts_currplaying)
@@ -4222,13 +4249,13 @@ class InfoBarInstantRecord:
 				from Plugins.Extensions.spazeMenu.spzPlugins.spzCAMD.plugin import startConfig
 				startConfig(self.session)
 			except:
-				self.session.open(MessageBox, _("The %s plugin is not installed!\nPlease install it." % "spzCAMD"), type=MessageBox.TYPE_INFO, timeout=10)
+				self.session.open(MessageBox, _("The spzCAMD plugin is not installed!\nPlease install it."), type=MessageBox.TYPE_INFO, timeout=10)
 		elif value == "meteo":
 			try:
 				from Plugins.Extensions.spzWeather.plugin import main
 				main(self.session)
 			except:
-				self.session.open(MessageBox, _("The %s plugin is not installed!\nPlease install it." % "spzWeather"), type=MessageBox.TYPE_INFO, timeout=10)
+				self.session.open(MessageBox, _("The spzWeather plugin is not installed!\nPlease install it."), type=MessageBox.TYPE_INFO, timeout=10)
 		elif value == "infobarepg":
 			self.openInfoBarEPG()
 		elif value == "movies":
@@ -4242,19 +4269,19 @@ class InfoBarInstantRecord:
 					from Plugins.Extensions.MediaCenter.MC_VideoPlayer import MC_VideoPlayer
 					self.session.open(MC_VideoPlayer)
 			except:
-				self.session.open(MessageBox, _("The %s plugin is not installed!\nPlease install it." % "MediaCenter"), type=MessageBox.TYPE_INFO, timeout=10)
+				self.session.open(MessageBox, _("The MediaCenter plugin is not installed!\nPlease install it."), type=MessageBox.TYPE_INFO, timeout=10)
 		elif value == "panelextra":
 			try:
 				from Plugins.Extensions.PanelExtra.plugin import main
 				main(self.session)
 			except:
-				self.session.open(MessageBox, _("The %s plugin is not installed!\nPlease install it." % "PanelExtra"), type=MessageBox.TYPE_INFO, timeout=10)
+				self.session.open(MessageBox, _("The PanelExtra plugin is not installed!\nPlease install it."), type=MessageBox.TYPE_INFO, timeout=10)
 		elif value == "kodi":
 			try:
 				from Plugins.Extensions.Kodi.plugin import startLauncher
 				startLauncher(self.session)
 			except:
-				self.session.open(MessageBox, _("The %s plugin is not installed!\nPlease install it." % "Kodi"), type=MessageBox.TYPE_INFO, timeout=10)
+				self.session.open(MessageBox, _("The Kodi plugin is not installed!\nPlease install it."), type=MessageBox.TYPE_INFO, timeout=10)
 
 	def yellowKey_Long(self):
 		if self.LongButtonPressed:
@@ -4273,10 +4300,20 @@ class InfoBarInstantRecord:
 		try:
 			import Tools.Trashcan
 			trash = Tools.Trashcan.createTrashFolder(entry.Filename)
+			if not trash:
+				raise OSError("Unable to create trashcan")
+			for extension in (".ts", ".stream"):
+				filename = f"{entry.Filename}{extension}"
+				if isfile(filename):
+					break
+			else:
+				raise FileNotFoundError(f"Recording file not found: '{entry.Filename}.ts' or '{entry.Filename}.stream'")
 			from Screens.MovieSelection import moveServiceFiles
-			moveServiceFiles(entry.Filename, trash, entry.name, allowCopy=False)
-		except Exception:
-			pass
+			ref = eServiceReference(eServiceReference.idDVB, 0, filename)
+			moveServiceFiles(ref, trash, entry.name, allowCopy=False)
+		except Exception as err:
+			print(f"[InfoBarInstantRecord] Failed to move recording to trashcan: {err}")
+			self.session.open(MessageBox, _("Can't move to trashcan!") + "\n" + str(err), MessageBox.TYPE_ERROR)
 
 	def stopOrDeleteVariousRecordings(self, entry=-1):
 		def stopRecordingOrCancel(answer=False):
@@ -4370,7 +4407,7 @@ class InfoBarInstantRecord:
 			info["eventid"] = curEvent[4]
 			info["end"] = curEvent[1]
 
-	def startInstantRecording(self, limitEvent=False):
+	def startInstantRecording(self, limitEvent=False, onStarted=None):
 		begin = int(time())
 		end = begin + 3600  # Dummy.
 		name = _("instant record")
@@ -4381,6 +4418,24 @@ class InfoBarInstantRecord:
 		if event is not None:
 			if limitEvent:
 				end = info["end"]
+		handler = getattr(self.session.nav, "ipToSAT", None)
+		if hasattr(handler, "recordInstant") and hasattr(handler, "resolveRecordingReference"):
+			try:
+				recordingReference = handler.resolveRecordingReference(serviceReference)
+				if recordingReference is None:
+					raise ValueError("Missing recording service reference")
+			except (OSError, ValueError):
+				self.session.open(MessageBox, _("Could not record due to invalid service:%s") % f"\n\t'{serviceReference}'", MessageBox.TYPE_ERROR)
+				return
+			current = self.session.nav.getCurrentlyPlayingServiceOrGroup()
+			if (recordingReference.toString() != serviceReference.toString()
+					and current is not None and current.toString() == serviceReference.toString()):
+				handler.recordInstant(serviceReference, boundFunction(self._startInstantRecording, info, begin, end, limitEvent, onStarted))
+				return
+		return self._startInstantRecording(info, begin, end, limitEvent, onStarted, serviceReference)
+
+	def _startInstantRecording(self, info, begin, end, limitEvent, onStarted, serviceReference):
+		event = info["event"]
 		if isinstance(serviceReference, eServiceReference):
 			serviceReference = ServiceReference(serviceReference)
 		if not limitEvent:
@@ -4405,8 +4460,7 @@ class InfoBarInstantRecord:
 				nameDate = " ".join((name, strftime("%F %T", localtime(simulTimerList[1].begin))))
 				# print(f"[InfoBarGenerics] InfoBarInstantRecord: InstantTimer conflicts with {nameDate}!")
 				recording.autoincrease = True  # Start with max available length, then increment.
-				if recording.setAutoincreaseEnd():
-					self.session.nav.RecordTimer.record(recording)
+				if recording.setAutoincreaseEnd() and self.session.nav.RecordTimer.record(recording) is None:
 					self.recording.append(recording)
 					self.session.open(MessageBox, _("Recording time limited due to conflicting timer:%s") % f"\n\t'{nameDate}'", MessageBox.TYPE_INFO)
 				else:
@@ -4414,6 +4468,21 @@ class InfoBarInstantRecord:
 			else:
 				self.session.open(MessageBox, _("Could not record due to invalid service:%s") % f"\n\t'{serviceReference}'", MessageBox.TYPE_INFO)
 			recording.autoincrease = False
+
+		if recording in self.recording:
+			if recording.state >= recording.StateEnded:
+				self.recording.remove(recording)
+				return None
+			if onStarted is not None:
+				onStarted(recording)
+			return recording
+		return None
+
+	def _instantRecordingStarted(self, mode, recording):
+		if mode == "manualduration":
+			self.changeDuration(self.recording.index(recording))
+		elif mode == "manualendtime":
+			self.changeEndTime(self.recording.index(recording))
 
 	def startRecordingCurrentEvent(self):
 		self.startInstantRecording(True)
@@ -5237,18 +5306,29 @@ class InfoBarSubtitleSupport:
 			"subtitleSelection": (self.subtitleSelection, _("Open Subtitle options")),
 		}, prio=0, description=_("Subtitle Actions"))
 		self.selected_subtitle = None
-		if isStandardInfoBar(self):
-			self.subtitle_window = self.session.instantiateDialog(SubtitleDisplay)
-			self.subtitle_window.setAnimationMode(0)
-		else:
-			from Screens.InfoBar import InfoBar
-			self.subtitle_window = InfoBar.instance.subtitle_window
-		self.subtitle_window.hide()
+		self.subtitle_window = self.getSharedSubtitleWindow()
+		if self.subtitle_window is not None:
+			self.subtitle_window.hide()
 		self.__event_tracker = ServiceEventTracker(screen=self, eventmap={
 			iPlayableService.evStart: self.__serviceChanged,
 			iPlayableService.evEnd: self.__serviceChanged,
 			iPlayableService.evUpdatedInfo: self.__updatedInfo
 		})
+
+	def getSharedSubtitleWindow(self):
+		if isStandardInfoBar(self):
+			owner = self
+		else:
+			from Screens.InfoBar import InfoBar  # InfoBar imports this mixin.
+			owner = InfoBar.instance
+		if getattr(owner, "session", None) is not self.session or self.session.shutdown:
+			return None
+		window = getattr(owner, "subtitle_window", None)
+		if getattr(window, "instance", None) is None:
+			window = self.session.instantiateDialog(SubtitleDisplay)
+			window.setAnimationMode(0)
+			owner.subtitle_window = window
+		return window
 
 	def getCurrentServiceSubtitle(self):
 		service = self.session.nav.getCurrentService()
@@ -5280,7 +5360,8 @@ class InfoBarSubtitleSupport:
 	def __serviceChanged(self):
 		if self.selected_subtitle:
 			self.selected_subtitle = None
-			self.subtitle_window.hide()
+			if getattr(self.subtitle_window, "instance", None) is not None:
+				self.subtitle_window.hide()
 
 	def __updatedInfo(self):
 		if not self.selected_subtitle:
@@ -5288,18 +5369,23 @@ class InfoBarSubtitleSupport:
 			cachedsubtitle = subtitle and subtitle.getCachedSubtitle()
 			if cachedsubtitle:
 				self.enableSubtitle(cachedsubtitle)
-				self.doCenterDVBSubs()
 
 	def enableSubtitle(self, selectedSubtitle):
 		subtitle = self.getCurrentServiceSubtitle()
+		if subtitle and selectedSubtitle and getattr(self.subtitle_window, "instance", None) is None:
+			self.subtitle_window = self.getSharedSubtitleWindow()
+		windowInstance = getattr(self.subtitle_window, "instance", None)
+		if windowInstance is None:
+			self.selected_subtitle = None
+			return
 		self.selected_subtitle = selectedSubtitle
 		if subtitle and self.selected_subtitle:
-			subtitle.enableSubtitles(self.subtitle_window.instance, self.selected_subtitle)
+			subtitle.enableSubtitles(windowInstance, self.selected_subtitle)
 			self.subtitle_window.show()
 			self.doCenterDVBSubs()
 		else:
 			if subtitle:
-				subtitle.disableSubtitles(self.subtitle_window.instance)
+				subtitle.disableSubtitles(windowInstance)
 			self.subtitle_window.hide()
 
 	def restartSubtitle(self):
@@ -5500,7 +5586,7 @@ class InfoBarSleepTimer:
 	def setTimer(self, delay, previous, timer, name, showMessage):
 		minutes = delay // 60
 		if delay:
-			message = "%s\n%s %s" % (_("%s has been activated.") % name, _("Delay:"), _("%d minutes") % minutes)
+			message = "%s\n%s %s" % (_("%s has been activated.") % name, _("Delay:"), ngettext("%d Minute", "%d Minutes", minutes) % minutes)
 			timer.startLongTimer(delay)
 			delay = int(time()) + delay
 		else:

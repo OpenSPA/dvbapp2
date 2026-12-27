@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA Enigma2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-28 19:51+0100\n"
+"POT-Creation-Date: 2026-12-25 20:19+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -126,109 +126,7 @@ msgstr ""
 msgid "# = Reboot Required"
 msgstr ""
 
-msgid "%-d %b"
-msgstr ""
-
-msgid "%-d %B %Y"
-msgstr ""
-
-msgid "%-d %b %Y"
-msgstr ""
-
-msgid "%-d+%b_"
-msgstr ""
-
-msgid "%-d-%b"
-msgstr ""
-
-msgid "%-d-%B-%Y"
-msgstr ""
-
-msgid "%-d-%b-%Y"
-msgstr ""
-
-msgid "%-d. %b"
-msgstr ""
-
-msgid "%-d. %B %Y"
-msgstr ""
-
-msgid "%-d. %b %Y"
-msgstr ""
-
-msgid "%-d.%-m"
-msgstr ""
-
-msgid "%-d.%-m.%Y"
-msgstr ""
-
-msgid "%-d.%m"
-msgstr ""
-
-msgid "%-d.%m.%Y"
-msgstr ""
-
-msgid "%-d/%-m"
-msgstr ""
-
-msgid "%-d/%-m "
-msgstr ""
-
-msgid "%-d/%-m/%Y"
-msgstr ""
-
-msgid "%-d/%m"
-msgstr ""
-
-msgid "%-d/%m "
-msgstr ""
-
-msgid "%-d/%m/%Y"
-msgstr ""
-
-msgid "%-d=%b_"
-msgstr ""
-
 msgid "%-H:%M"
-msgstr ""
-
-msgid "%-H:%M:%S"
-msgstr ""
-
-msgid "%-I:%M"
-msgstr ""
-
-msgid "%-I:%M%^p"
-msgstr ""
-
-msgid "%-I:%M%P"
-msgstr ""
-
-msgid "%-I:%M:%S"
-msgstr ""
-
-msgid "%-I:%M:%S%^p"
-msgstr ""
-
-msgid "%-I:%M:%S%P"
-msgstr ""
-
-msgid "%-m/%-d"
-msgstr ""
-
-msgid "%-m/%-d "
-msgstr ""
-
-msgid "%-m/%-d/%Y"
-msgstr ""
-
-msgid "%-m/%d"
-msgstr ""
-
-msgid "%-m/%d "
-msgstr ""
-
-msgid "%-m/%d/%Y"
 msgstr ""
 
 msgid "%.0f GB"
@@ -272,189 +170,6 @@ msgstr ""
 msgid "%a"
 msgstr ""
 
-msgid "%a %-d"
-msgstr ""
-
-msgid "%A %-d %B"
-msgstr ""
-
-msgid "%a %-d %b"
-msgstr ""
-
-msgid "%A %-d %B %Y"
-msgstr ""
-
-msgid "%a %-d %B %Y"
-msgstr ""
-
-msgid "%a %-d %b %Y"
-msgstr ""
-
-msgid "%a %-d+%b_"
-msgstr ""
-
-msgid "%A %-d-%B"
-msgstr ""
-
-msgid "%a %-d-%b"
-msgstr ""
-
-msgid "%A %-d-%B-%Y"
-msgstr ""
-
-msgid "%a %-d-%B-%Y"
-msgstr ""
-
-msgid "%a %-d-%b-%Y"
-msgstr ""
-
-msgid "%A %-d. %B"
-msgstr ""
-
-msgid "%a %-d. %b"
-msgstr ""
-
-msgid "%A %-d. %B %Y"
-msgstr ""
-
-msgid "%a %-d. %B %Y"
-msgstr ""
-
-msgid "%a %-d. %b %Y"
-msgstr ""
-
-msgid "%A %-d.%-m"
-msgstr ""
-
-msgid "%a %-d.%-m"
-msgstr ""
-
-msgid "%A %-d.%-m.%Y"
-msgstr ""
-
-msgid "%a %-d.%-m.%Y"
-msgstr ""
-
-msgid "%A %-d.%m"
-msgstr ""
-
-msgid "%a %-d.%m"
-msgstr ""
-
-msgid "%A %-d.%m.%Y"
-msgstr ""
-
-msgid "%a %-d.%m.%Y"
-msgstr ""
-
-msgid "%A %-d/%-m"
-msgstr ""
-
-msgid "%a %-d/%-m"
-msgstr ""
-
-msgid "%A %-d/%-m/%Y"
-msgstr ""
-
-msgid "%a %-d/%-m/%Y"
-msgstr ""
-
-msgid "%A %-d/%m"
-msgstr ""
-
-msgid "%a %-d/%m"
-msgstr ""
-
-msgid "%A %-d/%m/%Y"
-msgstr ""
-
-msgid "%a %-d/%m/%Y"
-msgstr ""
-
-msgid "%A %-m/%-d"
-msgstr ""
-
-msgid "%a %-m/%-d"
-msgstr ""
-
-msgid "%A %-m/%-d/%Y"
-msgstr ""
-
-msgid "%a %-m/%-d/%Y"
-msgstr ""
-
-msgid "%A %-m/%d"
-msgstr ""
-
-msgid "%a %-m/%d"
-msgstr ""
-
-msgid "%A %-m/%d/%Y"
-msgstr ""
-
-msgid "%a %-m/%d/%Y"
-msgstr ""
-
-msgid "%A %B %-d"
-msgstr ""
-
-msgid "%a %b %-d"
-msgstr ""
-
-msgid "%A %B %-d %Y"
-msgstr ""
-
-msgid "%a %B %-d %Y"
-msgstr ""
-
-msgid "%a %b %-d %Y"
-msgstr ""
-
-msgid "%A %B %d"
-msgstr ""
-
-msgid "%a %b %d"
-msgstr ""
-
-msgid "%A %B %d %Y"
-msgstr ""
-
-msgid "%a %B %d %Y"
-msgstr ""
-
-msgid "%a %b %d %Y"
-msgstr ""
-
-msgid "%A %B-%-d"
-msgstr ""
-
-msgid "%a %b-%-d"
-msgstr ""
-
-msgid "%A %B-%-d-%Y"
-msgstr ""
-
-msgid "%a %B-%-d-%Y"
-msgstr ""
-
-msgid "%a %b-%-d-%Y"
-msgstr ""
-
-msgid "%A %B-%d"
-msgstr ""
-
-msgid "%a %b-%d"
-msgstr ""
-
-msgid "%A %B-%d-%Y"
-msgstr ""
-
-msgid "%a %B-%d-%Y"
-msgstr ""
-
-msgid "%a %b-%d-%Y"
-msgstr ""
-
 msgid "%a %d"
 msgstr ""
 
@@ -465,234 +180,6 @@ msgid "%a %d %B"
 msgstr ""
 
 msgid "%a %d %b"
-msgstr ""
-
-msgid "%A %d %B %Y"
-msgstr ""
-
-msgid "%a %d %B %Y"
-msgstr ""
-
-msgid "%a %d %b %Y"
-msgstr ""
-
-msgid "%A %d-%B"
-msgstr ""
-
-msgid "%a %d-%b"
-msgstr ""
-
-msgid "%A %d-%B-%Y"
-msgstr ""
-
-msgid "%a %d-%B-%Y"
-msgstr ""
-
-msgid "%a %d-%b-%Y"
-msgstr ""
-
-msgid "%A %d. %B"
-msgstr ""
-
-msgid "%a %d. %b"
-msgstr ""
-
-msgid "%A %d. %B %Y"
-msgstr ""
-
-msgid "%a %d. %B %Y"
-msgstr ""
-
-msgid "%a %d. %b %Y"
-msgstr ""
-
-msgid "%A %d.%-m"
-msgstr ""
-
-msgid "%a %d.%-m"
-msgstr ""
-
-msgid "%A %d.%-m.%Y"
-msgstr ""
-
-msgid "%a %d.%-m.%Y"
-msgstr ""
-
-msgid "%A %d.%m"
-msgstr ""
-
-msgid "%a %d.%m"
-msgstr ""
-
-msgid "%A %d.%m.%Y"
-msgstr ""
-
-msgid "%a %d.%m.%Y"
-msgstr ""
-
-msgid "%A %d/%-m"
-msgstr ""
-
-msgid "%a %d/%-m"
-msgstr ""
-
-msgid "%A %d/%-m/%Y"
-msgstr ""
-
-msgid "%a %d/%-m/%Y"
-msgstr ""
-
-msgid "%A %d/%m"
-msgstr ""
-
-msgid "%a %d/%m"
-msgstr ""
-
-msgid "%A %d/%m/%Y"
-msgstr ""
-
-msgid "%a %d/%m/%Y"
-msgstr ""
-
-msgid "%A %m/%-d"
-msgstr ""
-
-msgid "%a %m/%-d"
-msgstr ""
-
-msgid "%A %m/%-d/%Y"
-msgstr ""
-
-msgid "%a %m/%-d/%Y"
-msgstr ""
-
-msgid "%A %m/%d"
-msgstr ""
-
-msgid "%a %m/%d"
-msgstr ""
-
-msgid "%A %m/%d/%Y"
-msgstr ""
-
-msgid "%a %m/%d/%Y"
-msgstr ""
-
-msgid "%A %Y %B %-d"
-msgstr ""
-
-msgid "%a %Y %B %-d"
-msgstr ""
-
-msgid "%a %Y %b %-d"
-msgstr ""
-
-msgid "%A %Y %B %d"
-msgstr ""
-
-msgid "%a %Y %B %d"
-msgstr ""
-
-msgid "%a %Y %b %d"
-msgstr ""
-
-msgid "%A %Y-%B-%-d"
-msgstr ""
-
-msgid "%a %Y-%B-%-d"
-msgstr ""
-
-msgid "%a %Y-%b-%-d"
-msgstr ""
-
-msgid "%A %Y-%B-%d"
-msgstr ""
-
-msgid "%a %Y-%B-%d"
-msgstr ""
-
-msgid "%a %Y-%b-%d"
-msgstr ""
-
-msgid "%A %Y/%-m/%-d"
-msgstr ""
-
-msgid "%a %Y/%-m/%-d"
-msgstr ""
-
-msgid "%A %Y/%-m/%d"
-msgstr ""
-
-msgid "%a %Y/%-m/%d"
-msgstr ""
-
-msgid "%A %Y/%m/%-d"
-msgstr ""
-
-msgid "%a %Y/%m/%-d"
-msgstr ""
-
-msgid "%A %Y/%m/%d"
-msgstr ""
-
-msgid "%a %Y/%m/%d"
-msgstr ""
-
-msgid "%b %-d"
-msgstr ""
-
-msgid "%B %-d %Y"
-msgstr ""
-
-msgid "%b %-d %Y"
-msgstr ""
-
-msgid "%b %d"
-msgstr ""
-
-msgid "%B %d %Y"
-msgstr ""
-
-msgid "%b %d %Y"
-msgstr ""
-
-msgid "%b+%-d "
-msgstr ""
-
-msgid "%b+%d "
-msgstr ""
-
-msgid "%b-%-d"
-msgstr ""
-
-msgid "%B-%-d-%Y"
-msgstr ""
-
-msgid "%b-%-d-%Y"
-msgstr ""
-
-msgid "%b-%d"
-msgstr ""
-
-msgid "%B-%d-%Y"
-msgstr ""
-
-msgid "%b-%d-%Y"
-msgstr ""
-
-msgid "%b=%-d "
-msgstr ""
-
-msgid "%b=%d "
-msgstr ""
-
-msgid "%d %b"
-msgstr ""
-
-msgid "%d %B %Y"
-msgstr ""
-
-msgid "%d %b %Y"
 msgstr ""
 
 msgid "%d + %d + %d Minute"
@@ -771,9 +258,6 @@ msgid "%d Minute"
 msgid_plural "%d Minutes"
 msgstr[0] ""
 msgstr[1] ""
-
-msgid "%d minutes"
-msgstr ""
 
 msgid "%d Month"
 msgid_plural "%d Months"
@@ -890,9 +374,6 @@ msgstr[1] ""
 msgid "%d radio bouquets created"
 msgstr ""
 
-msgid "%d sec"
-msgstr ""
-
 msgid "%d Second"
 msgid_plural "%d Seconds"
 msgstr[0] ""
@@ -925,64 +406,10 @@ msgstr[1] ""
 msgid "%d+"
 msgstr ""
 
-msgid "%d+%b_"
-msgstr ""
-
-msgid "%d-%b"
-msgstr ""
-
-msgid "%d-%B-%Y"
-msgstr ""
-
-msgid "%d-%b-%Y"
-msgstr ""
-
-msgid "%d. %b"
-msgstr ""
-
-msgid "%d. %B %Y"
-msgstr ""
-
-msgid "%d. %b %Y"
-msgstr ""
-
-msgid "%d.%-m"
-msgstr ""
-
-msgid "%d.%-m.%Y"
-msgstr ""
-
 msgid "%d.%03d GB"
 msgstr ""
 
 msgid "%d.%B %Y"
-msgstr ""
-
-msgid "%d.%m"
-msgstr ""
-
-msgid "%d.%m.%Y"
-msgstr ""
-
-msgid "%d/%-m"
-msgstr ""
-
-msgid "%d/%-m "
-msgstr ""
-
-msgid "%d/%-m/%Y"
-msgstr ""
-
-msgid "%d/%m"
-msgstr ""
-
-msgid "%d/%m "
-msgstr ""
-
-msgid "%d/%m/%Y"
-msgstr ""
-
-msgid "%d=%b_"
 msgstr ""
 
 msgid "%e/%m, %-H:%M"
@@ -1018,45 +445,6 @@ msgstr ""
 msgid "%H:%M %d/%m/%y"
 msgstr ""
 
-msgid "%I:%M"
-msgstr ""
-
-msgid "%I:%M%^p"
-msgstr ""
-
-msgid "%I:%M%P"
-msgstr ""
-
-msgid "%I:%M:%S"
-msgstr ""
-
-msgid "%I:%M:%S%^p"
-msgstr ""
-
-msgid "%I:%M:%S%P"
-msgstr ""
-
-msgid "%m/%-d"
-msgstr ""
-
-msgid "%m/%-d "
-msgstr ""
-
-msgid "%m/%-d/%Y"
-msgstr ""
-
-msgid "%m/%d"
-msgstr ""
-
-msgid "%m/%d "
-msgstr ""
-
-msgid "%m/%d/%Y"
-msgstr ""
-
-msgid "%R"
-msgstr ""
-
 msgid "%s"
 msgstr ""
 
@@ -1085,6 +473,9 @@ msgid "%s (cached)"
 msgstr ""
 
 msgid "%s (motor)"
+msgstr ""
+
+msgid "%s (second attempt)"
 msgstr ""
 
 msgid "%s - Setup"
@@ -1197,46 +588,7 @@ msgstr ""
 msgid "%sShow 1080i as 1080p"
 msgstr ""
 
-msgid "%T"
-msgstr ""
-
-msgid "%Y %B %-d"
-msgstr ""
-
-msgid "%Y %b %-d"
-msgstr ""
-
-msgid "%Y %B %d"
-msgstr ""
-
-msgid "%Y %b %d"
-msgstr ""
-
-msgid "%Y-%B-%-d"
-msgstr ""
-
-msgid "%Y-%b-%-d"
-msgstr ""
-
-msgid "%Y-%B-%d"
-msgstr ""
-
-msgid "%Y-%b-%d"
-msgstr ""
-
 msgid "%Y-%m-%d"
-msgstr ""
-
-msgid "%Y/%-m/%-d"
-msgstr ""
-
-msgid "%Y/%-m/%d"
-msgstr ""
-
-msgid "%Y/%m/%-d"
-msgstr ""
-
-msgid "%Y/%m/%d"
 msgstr ""
 
 msgid "'%s' contains %d file(s) and %d sub-directories.\n"
@@ -1593,6 +945,12 @@ msgstr ""
 msgid "A completed task wants to shut down your %s %s. Shutdown now?"
 msgstr ""
 
+msgid "A control word arrived too late, playback cannot be delayed further"
+msgstr ""
+
+msgid "A control word arrived too late, playback is now delayed further"
+msgstr ""
+
 msgid "A crash log was %s created in '%s'"
 msgstr ""
 
@@ -1628,6 +986,9 @@ msgid "A highlight on the remote control image shows which button the help refer
 msgstr ""
 
 msgid "A new storage device has been connected:"
+msgstr ""
+
+msgid "A prepared or running timer can not be moved to the fallback tuner."
 msgstr ""
 
 msgid ""
@@ -1699,6 +1060,12 @@ msgid "AAC plus downmix"
 msgstr ""
 
 msgid "AAC transcoding"
+msgstr ""
+
+msgid "Abbreviated day name"
+msgstr ""
+
+msgid "Abbreviated month name"
 msgstr ""
 
 msgid "Abkhazian"
@@ -2118,6 +1485,9 @@ msgstr ""
 msgid "Adjust the vertical position of the letters used for teletext."
 msgstr ""
 
+msgid "Adjust times to EPG"
+msgstr ""
+
 msgid "Adult"
 msgstr ""
 
@@ -2194,9 +1564,6 @@ msgid "After zap"
 msgstr ""
 
 msgid "Aggregate data only"
-msgstr ""
-
-msgid "Aggressive"
 msgstr ""
 
 msgid "AI Subtitles"
@@ -2307,6 +1674,9 @@ msgstr ""
 msgid "Allow %s-bit"
 msgstr ""
 
+msgid "Allow duplicate recordings"
+msgstr ""
+
 msgid "Allow guest access"
 msgstr ""
 
@@ -2334,16 +1704,7 @@ msgstr ""
 msgid "Allows the TV remote to be used to control the receiver."
 msgstr ""
 
-msgid "Allows you to adjust the amount of time the resolution information display on screen."
-msgstr ""
-
-msgid "Allows you to enable the debug log. They contain very detailed information of everything the system does."
-msgstr ""
-
-msgid "Allows you to enable the GStreamer debug log. They contain very detailed information of everything the GStreamer system does."
-msgstr ""
-
-msgid "Allows you to enable the GStreamer pipeline graphs. These are .dot files that describe the topology of your pipeline, along with the caps negotiated in each link."
+msgid "Allows you to adjust how long the resolution information is displayed on screen."
 msgstr ""
 
 msgid "Allows you to enable/disable displaying icons on the front panel."
@@ -2352,13 +1713,10 @@ msgstr ""
 msgid "Allows you to hide the extensions of known file types."
 msgstr ""
 
-msgid "Allows you to set the maximum size of the Debug log size (MB). When that size is reached, a new file will be created."
-msgstr ""
-
-msgid "Allows you to show/hide Log Manager in the Extension Menu screen (BLUE button)."
-msgstr ""
-
 msgid "Allows you to show/hide OScam/CCcam in the Extension Menu screen (BLUE button)."
+msgstr ""
+
+msgid "Allwinner"
 msgstr ""
 
 msgid "Alpha"
@@ -2449,6 +1807,12 @@ msgid "Always use smart1080p mode"
 msgstr ""
 
 msgid "am"
+msgstr ""
+
+msgid "AM/PM display"
+msgstr ""
+
+msgid "am/pm display"
 msgstr ""
 
 msgid "American football"
@@ -2923,6 +2287,9 @@ msgstr ""
 msgid "automatic"
 msgstr ""
 
+msgid "Automatic frequency correction"
+msgstr ""
+
 msgid "Automatic gain"
 msgstr ""
 
@@ -3204,7 +2571,7 @@ msgstr ""
 msgid "BDMV Compatible Blu-ray disk (HDTV only)"
 msgstr ""
 
-msgid "Before changing these settings try to disable any overscan settings on th TV / display screen. To calibrate the On-Screen-Display (OSD) adjust the position and size values until the red box is *just* visible and touches the edges of the screen."
+msgid "Before changing these settings try to disable any overscan settings on the TV / display screen. To calibrate the On-Screen-Display (OSD) adjust the position and size values until the red box is *just* visible and touches the edges of the screen."
 msgstr ""
 
 msgid "Begin time"
@@ -3298,6 +2665,15 @@ msgid "Blacklist"
 msgstr ""
 
 msgid "Blank screen"
+msgstr ""
+
+msgid "Blink the display while recording"
+msgstr ""
+
+msgid "Blink the entire front panel display during recordings. This does not affect the REC symbol or the clock separator."
+msgstr ""
+
+msgid "Blink the power LED while recording"
 msgstr ""
 
 msgid "Blinking REC"
@@ -3591,9 +2967,6 @@ msgstr ""
 msgid "by date"
 msgstr ""
 
-msgid "by hmmmdada"
-msgstr ""
-
 msgid "Bypass HDMI EDID Check"
 msgstr ""
 
@@ -3787,10 +3160,10 @@ msgstr ""
 msgid "Cancel any changed tags and exit"
 msgstr ""
 
-msgid "Cancel any changes the active locale/language and exit all menus"
+msgid "Cancel any changes to the active locale/language and exit"
 msgstr ""
 
-msgid "Cancel any changes to the active locale/language and exit"
+msgid "Cancel any changes to the active locale/language and exit all menus"
 msgstr ""
 
 msgid "Cancel any text changes and exit"
@@ -3875,6 +3248,12 @@ msgid "Cannot determine %s limit ..., aborting!"
 msgstr ""
 
 msgid "Cannot find any signal ..., aborting!"
+msgstr ""
+
+msgid "Capacity unit range"
+msgstr ""
+
+msgid "Capacity units (CU)"
 msgstr ""
 
 msgid "Cape Verde"
@@ -4086,6 +3465,9 @@ msgid "Changed"
 msgstr ""
 
 msgid "Channel"
+msgstr ""
+
+msgid "Channel %d is not a valid channel!"
 msgstr ""
 
 msgid "CHANNEL +/-"
@@ -4336,9 +3718,6 @@ msgstr ""
 msgid "Choice List Selection Actions"
 msgstr ""
 
-msgid "Choice where to put \"%s\""
-msgstr ""
-
 msgid "Choose \"No\" to delete it"
 msgstr ""
 
@@ -4357,22 +3736,10 @@ msgstr ""
 msgid "Choose the amount of additional slots."
 msgstr ""
 
-msgid "Choose the display formatting style for dates. 'D'/'DD' is the date and 'M'/'MM' is the month in digits. ('DD' and 'MM' have leading zeros for single digit values.) The screen display will be based on your choice but can be influenced by the skin."
-msgstr ""
-
-msgid "Choose the display formatting style for times. 'H'/'HH' is the hour for a 24 hour clock, 'h'/'hh' is the hour for a 12 hour clock, 'mm' is the minutes and 'ss' is the seconds. ('HH' and 'hh' have leading zeros for single digit values.) The screen display will be based on your choice but can be influenced by the skin."
-msgstr ""
-
 msgid "Choose the fallback font."
 msgstr ""
 
-msgid "Choose the front panel display formatting style for dates. 'D'/'DD' is the date and 'M'/'MM' is the month in digits. ('DD' and 'MM' have leading zeros for single digit values.) The screen display will be based on your choice but can be influenced by the skin."
-msgstr ""
-
-msgid "Choose the front panel display formatting style for times. 'H'/'HH' is the hour for a 24 hour clock, 'h'/'hh' is the hour for a 12 hour clock, 'mm' is the minutes. ('HH' and 'hh' have leading zeros for single digit values.) The front panel display will be based on your choice but can be influenced any applicable skin."
-msgstr ""
-
-msgid "Choose the location for crash and debug logs."
+msgid "Choose the location for crash and debug log files."
 msgstr ""
 
 msgid "Choose the location where the EPG data will be stored when the %s %s is shut down. The location must be available at boot time."
@@ -4415,6 +3782,9 @@ msgid "Choose what you want the button '0' to do when PiP is active."
 msgstr ""
 
 msgid "Choose where to mount your devices to:"
+msgstr ""
+
+msgid "Choose where to put \"%s\""
 msgstr ""
 
 msgid "Choose which level of menu/setting's to display. 'Expert'-level shows all items."
@@ -4554,7 +3924,7 @@ msgstr ""
 msgid "Close bouquet list."
 msgstr ""
 
-msgid "Close CA device at programm end"
+msgid "Close CA device at program end"
 msgstr ""
 
 msgid "Close dialog"
@@ -4653,6 +4023,9 @@ msgstr ""
 msgid "Colombia"
 msgstr ""
 
+msgid "Colon ':'"
+msgstr ""
+
 msgid "Color"
 msgstr ""
 
@@ -4681,6 +4054,12 @@ msgid "Combo Tuner"
 msgstr ""
 
 msgid "Comedy"
+msgstr ""
+
+msgid "Comma ','"
+msgstr ""
+
+msgid "Comma and space ', '"
 msgstr ""
 
 msgid "Command '%s' is unknown"
@@ -5424,9 +4803,6 @@ msgstr ""
 msgid "Copying files"
 msgstr ""
 
-msgid "Core dumps are helpful for developers in case of a FATAL SIGNAL crash in the C++ code. Typical core dump size is 110 MB so adjust maximum space used and choose proper location."
-msgstr ""
-
 msgid "Cornish"
 msgstr ""
 
@@ -5476,6 +4852,9 @@ msgstr ""
 msgid "Could not save configuration file %s!"
 msgstr ""
 
+msgid "Could not save the channel list. Check the free space in internal storage."
+msgstr ""
+
 msgid ""
 "Could not verify the saved Wi-Fi network.\n"
 "\n"
@@ -5489,9 +4868,6 @@ msgid "Country for EPG event genre information"
 msgstr ""
 
 msgid "Country for EPG event rating information"
-msgstr ""
-
-msgid "Country Music"
 msgstr ""
 
 msgid "CPU"
@@ -5531,9 +4907,6 @@ msgid "CPU temperature"
 msgstr ""
 
 msgid "Crash %d/%d"
-msgstr ""
-
-msgid "Crash at skin error for debug reasons"
 msgstr ""
 
 msgid "Crash Handling"
@@ -5719,6 +5092,9 @@ msgstr ""
 msgid "Current CPU Frequency other cores: %s MHz"
 msgstr ""
 
+msgid "Current CPU frequency: %s MHz"
+msgstr ""
+
 msgid "Current CPU speed"
 msgstr ""
 
@@ -5738,6 +5114,9 @@ msgid "Current Event:"
 msgstr ""
 
 msgid "Current GPU Frequency: %s MHz"
+msgstr ""
+
+msgid "Current image (/)"
 msgstr ""
 
 msgid "Current location is '%s'."
@@ -5841,6 +5220,9 @@ msgstr ""
 msgid "CutList Skipping"
 msgstr ""
 
+msgid "CW delay compensation"
+msgstr ""
+
 msgid "Cyan"
 msgstr ""
 
@@ -5934,13 +5316,22 @@ msgstr ""
 msgid "Date / Time"
 msgstr ""
 
-msgid "Date And Time"
+msgid "Date and Time Settings"
+msgstr ""
+
+msgid "Date and Time Setup Actions"
 msgstr ""
 
 msgid "Date ascending"
 msgstr ""
 
 msgid "Date descending"
+msgstr ""
+
+msgid "Date display style"
+msgstr ""
+
+msgid "Date Format"
 msgstr ""
 
 msgid "Date style"
@@ -5952,151 +5343,34 @@ msgstr ""
 msgid "Date/time input"
 msgstr ""
 
+msgid "Date: %s   Author & Commit: %s"
+msgstr ""
+
 msgid "Date: %s   Author: %s"
+msgstr ""
+
+msgid "Date: %s   Author: %s   Commit by: %s"
 msgstr ""
 
 msgid "day"
 msgstr ""
 
-msgid "Day D Mon"
+msgid "Day Date Month Year"
 msgstr ""
 
-msgid "Day D-Mon"
+msgid "Day display style"
 msgstr ""
 
-msgid "Day D/M"
-msgstr ""
-
-msgid "Day D/MM"
-msgstr ""
-
-msgid "Day DD Mon"
-msgstr ""
-
-msgid "Day DD-Mon"
-msgstr ""
-
-msgid "Day DD/M"
-msgstr ""
-
-msgid "Day DD/MM"
-msgstr ""
-
-msgid "Day M/D"
-msgstr ""
-
-msgid "Day M/DD"
-msgstr ""
-
-msgid "Day MM/D"
-msgstr ""
-
-msgid "Day MM/DD"
-msgstr ""
-
-msgid "Day Mon D"
-msgstr ""
-
-msgid "Day Mon DD"
-msgstr ""
-
-msgid "Day Mon-D"
-msgstr ""
-
-msgid "Day Mon-DD"
+msgid "Day Month Date Year"
 msgstr ""
 
 msgid "Day of week"
 msgstr ""
 
-msgid "Dayname D Month Year"
+msgid "Day separator"
 msgstr ""
 
-msgid "Dayname D-Month-Year"
-msgstr ""
-
-msgid "Dayname D. Month Year"
-msgstr ""
-
-msgid "Dayname D.M.Year"
-msgstr ""
-
-msgid "Dayname D.MM.Year"
-msgstr ""
-
-msgid "Dayname D/M/Year"
-msgstr ""
-
-msgid "Dayname D/MM/Year"
-msgstr ""
-
-msgid "Dayname DD Month Year"
-msgstr ""
-
-msgid "Dayname DD-Month-Year"
-msgstr ""
-
-msgid "Dayname DD. Month Year"
-msgstr ""
-
-msgid "Dayname DD.M.Year"
-msgstr ""
-
-msgid "Dayname DD.MM.Year"
-msgstr ""
-
-msgid "Dayname DD/M/Year"
-msgstr ""
-
-msgid "Dayname DD/MM/Year"
-msgstr ""
-
-msgid "Dayname M/D/Year"
-msgstr ""
-
-msgid "Dayname M/DD/Year"
-msgstr ""
-
-msgid "Dayname MM/D/Year"
-msgstr ""
-
-msgid "Dayname MM/DD/Year"
-msgstr ""
-
-msgid "Dayname Month D Year"
-msgstr ""
-
-msgid "Dayname Month DD Year"
-msgstr ""
-
-msgid "Dayname Month-D-Year"
-msgstr ""
-
-msgid "Dayname Month-DD-Year"
-msgstr ""
-
-msgid "Dayname Year Month D"
-msgstr ""
-
-msgid "Dayname Year Month DD"
-msgstr ""
-
-msgid "Dayname Year-Month-D"
-msgstr ""
-
-msgid "Dayname Year-Month-DD"
-msgstr ""
-
-msgid "Dayname Year/M/D"
-msgstr ""
-
-msgid "Dayname Year/M/DD"
-msgstr ""
-
-msgid "Dayname Year/MM/D"
-msgstr ""
-
-msgid "Dayname Year/MM/DD"
+msgid "Day Year Month Date"
 msgstr ""
 
 msgid "Deactivate"
@@ -6123,7 +5397,7 @@ msgstr ""
 msgid "Debug Information"
 msgstr ""
 
-msgid "Debug Log Content"
+msgid "Debug Log Files"
 msgstr ""
 
 msgid "Debug Log Information"
@@ -6132,19 +5406,13 @@ msgstr ""
 msgid "Debug Log Information Actions"
 msgstr ""
 
-msgid "Debug log time format *"
+msgid "Debug log time format"
 msgstr ""
 
 msgid "Debug Logs"
 msgstr ""
 
-msgid "Decoder release strategy"
-msgstr ""
-
 msgid "Decoder start delay"
-msgstr ""
-
-msgid "Decoder start timeout"
 msgstr ""
 
 msgid "decrease uphop by 1"
@@ -6162,13 +5430,13 @@ msgstr ""
 msgid "default"
 msgstr ""
 
-msgid "Default  (keymap.xml)"
-msgstr ""
-
 msgid "Default 'After event' *"
 msgstr ""
 
 msgid "Default 'Timer type' *"
+msgstr ""
+
+msgid "Default (keymap.xml)"
 msgstr ""
 
 msgid "Default Astra (13e-19e)"
@@ -6337,6 +5605,9 @@ msgid "Delay:"
 msgstr ""
 
 msgid "Delay: %s"
+msgstr ""
+
+msgid "Delays playback so that late descrambling keys (CWs) do not cause dropouts. 'Automatic' increases the delay when needed; a fixed value sets the starting point. Applies from the next channel change."
 msgstr ""
 
 msgid "Delete"
@@ -6576,7 +5847,7 @@ msgstr ""
 msgid "Deselect only highlighted file"
 msgstr ""
 
-msgid "Deselected packages usually occur because those packaged are incompatible with existing packages. While this is mostly harmless it is possible that your %s %s may experience issues."
+msgid "Deselected packages usually occur because those packages are incompatible with existing packages. While this is mostly harmless it is possible that your %s %s may experience issues."
 msgstr ""
 
 msgid "Destination of fallback remote receiver for ATSC"
@@ -6589,9 +5860,6 @@ msgid "Destination of fallback remote receiver for DVB-T"
 msgstr ""
 
 msgid "Destination of fallback remote receiver."
-msgstr ""
-
-msgid "Detail of GStreamer log."
 msgstr ""
 
 msgid "Details"
@@ -6631,6 +5899,9 @@ msgid "Device name:"
 msgstr ""
 
 msgid "Device number"
+msgstr ""
+
+msgid "Device tree"
 msgstr ""
 
 msgid "Device: "
@@ -6855,6 +6126,9 @@ msgid "Display Power And Content"
 msgstr ""
 
 msgid "Display Scrolling"
+msgstr ""
+
+msgid "Display seconds"
 msgstr ""
 
 msgid "Display selection list as a selection menu"
@@ -7281,6 +6555,9 @@ msgstr ""
 msgid "Drop unconfigured satellites"
 msgstr ""
 
+msgid "DTS Digital Surround (DTS Core)"
+msgstr ""
+
 msgid "DTS downmix"
 msgstr ""
 
@@ -7614,6 +6891,9 @@ msgstr ""
 msgid "Enable autorefresh templates."
 msgstr ""
 
+msgid "Enable blinking of the power LED during recordings."
+msgstr ""
+
 msgid "Enable blinking rec symbol on the LCD Display in Standby."
 msgstr ""
 
@@ -7635,7 +6915,7 @@ msgstr ""
 msgid "Enable command line function"
 msgstr ""
 
-msgid "Enable core dumps *"
+msgid "Enable core dumps"
 msgstr ""
 
 msgid "Enable cut file support for audio files"
@@ -7656,10 +6936,10 @@ msgstr ""
 msgid "Enable debug log"
 msgstr ""
 
-msgid "Enable debug log *"
+msgid "Enable digital downmix"
 msgstr ""
 
-msgid "Enable digital downmix"
+msgid "Enable dmxcsa"
 msgstr ""
 
 msgid "Enable EIT EPG"
@@ -7686,10 +6966,10 @@ msgstr ""
 msgid "Enable FreeSat EPG"
 msgstr ""
 
-msgid "Enable GStreamer debug log *"
+msgid "Enable GStreamer debug log"
 msgstr ""
 
-msgid "Enable GStreamer pipeline graphs *"
+msgid "Enable GStreamer pipeline graphs"
 msgstr ""
 
 msgid "Enable IceTV"
@@ -7774,66 +7054,6 @@ msgid "Enable teletext caching"
 msgstr ""
 
 msgid "Enable the advanced HDMI-CEC setting options."
-msgstr ""
-
-msgid "Enable this option to add action map / remote control mapping data to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add bouquet database information to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add detailed DAB+ receiver, packet, MOT and SPI information to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add extra DVB details to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add extra DVB scan data to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add extra DVB time sync data to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add extra EPG data to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add extra teletext details to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add international language and country load information detected during system boot to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add keyboard key map data to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add MultiBoot information detected during system boot to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add network information to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add opkg output data to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add remote control data to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add screen names and resolution data to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add seek/time shift debugging data to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add storage device information detected during system boot and hot plug events to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add text encoding information to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add timer debugging data to the debug log file."
-msgstr ""
-
-msgid "Enable this option to add verbose SEC/DiSEqC debug data to the debug log file."
 msgstr ""
 
 msgid "Enable this option to show all the available Information screens in the Information menu item list."
@@ -8403,9 +7623,6 @@ msgstr ""
 msgid "Error: Creating directory '%s' failed!"
 msgstr ""
 
-msgid "Error: Creating picon target directory: (%s)"
-msgstr ""
-
 msgid "Error: Directory '%s' does not exist!"
 msgstr ""
 
@@ -8484,7 +7701,7 @@ msgstr ""
 msgid "Error: There was an issue in the reset of the feeds! Please reboot the %s %s and check the file system for any errors before trying this command again."
 msgstr ""
 
-msgid "Error: Unable to check existing mounts so the HDD replacement has not be changed!"
+msgid "Error: Unable to check existing mounts so the HDD replacement has not been changed!"
 msgstr ""
 
 msgid "Error: Unable to create the required directories on the target device (e.g. USB stick or hard disk)! Please verify device and try again."
@@ -8878,9 +8095,6 @@ msgstr ""
 msgid "Fallback Timer"
 msgstr ""
 
-msgid "Fallback tuner and FCC activated. Activate only one function."
-msgstr ""
-
 msgid "Fallback Tuner Setup"
 msgstr ""
 
@@ -8891,6 +8105,9 @@ msgid "Family"
 msgstr ""
 
 msgid "Fan %d"
+msgstr ""
+
+msgid "Fan: %s"
 msgstr ""
 
 msgid "Fantasy"
@@ -9234,6 +8451,9 @@ msgstr ""
 msgid "First playable time shift file!"
 msgstr ""
 
+msgid "First separator"
+msgstr ""
+
 msgid "Fishing"
 msgstr ""
 
@@ -9271,6 +8491,9 @@ msgid "Flash Image"
 msgstr ""
 
 msgid "Flash Manager - %s Images"
+msgstr ""
+
+msgid "Flash Manager - Distributions"
 msgstr ""
 
 msgid "Flash Manager Actions"
@@ -9334,6 +8557,9 @@ msgid "Folk Music"
 msgstr ""
 
 msgid "Folk/Traditional music"
+msgstr ""
+
+msgid "Follow changes to the EPG start and end times, keeping the recording margins. Missing EPG data or timer conflicts leave the times unchanged."
 msgstr ""
 
 msgid "Font size"
@@ -9424,6 +8650,9 @@ msgid "Formatting storage device..."
 msgstr ""
 
 msgid "Forward Error Correction (FEC)"
+msgstr ""
+
+msgid "Forward slash '/'"
 msgstr ""
 
 msgid "forward to the next chapter"
@@ -9560,7 +8789,13 @@ msgstr ""
 msgid "Fulah"
 msgstr ""
 
+msgid "Full day name"
+msgstr ""
+
 msgid "Full factory reset"
+msgstr ""
+
+msgid "Full month name"
 msgstr ""
 
 msgid "Full range (no clipping)"
@@ -9872,10 +9107,10 @@ msgstr ""
 msgid "Grow from left"
 msgstr ""
 
-msgid "GStreamer debug log category *"
+msgid "GStreamer debug log category"
 msgstr ""
 
-msgid "GStreamer debug log level *"
+msgid "GStreamer debug log level"
 msgstr ""
 
 msgid "Gstreamer Packages"
@@ -9924,30 +9159,6 @@ msgid "H8SE/I55SE/H7/H17/H9/H9SE/H9COMBO/H9COMBOSE/H10/H11 new Model"
 msgstr ""
 
 msgid "H: = Hourly / D: = Daily / W: = Weekly / M: = Monthly"
-msgstr ""
-
-msgid "H:mm"
-msgstr ""
-
-msgid "h:mm"
-msgstr ""
-
-msgid "H:mm:ss"
-msgstr ""
-
-msgid "h:mm:ss"
-msgstr ""
-
-msgid "h:mm:ssAM/PM"
-msgstr ""
-
-msgid "h:mm:ssam/pm"
-msgstr ""
-
-msgid "h:mmAM/PM"
-msgstr ""
-
-msgid "h:mmam/pm"
 msgstr ""
 
 msgid "Haiti"
@@ -10038,6 +9249,9 @@ msgid "HD list"
 msgstr ""
 
 msgid "HDMI"
+msgstr ""
+
+msgid "HDMI audio output"
 msgstr ""
 
 msgid "HDMI color depth"
@@ -10142,34 +9356,7 @@ msgstr ""
 msgid "Hexadecimal"
 msgstr ""
 
-msgid "HH:mm"
-msgstr ""
-
-msgid "hh:mm"
-msgstr ""
-
-msgid "HH:mm:ss"
-msgstr ""
-
-msgid "hh:mm:ss"
-msgstr ""
-
-msgid "hh:mm:ssAM/PM"
-msgstr ""
-
-msgid "hh:mm:ssam/pm"
-msgstr ""
-
-msgid "hh:mmAM/PM"
-msgstr ""
-
-msgid "hh:mmam/pm"
-msgstr ""
-
 msgid "HI-cleanup for external subtitles"
-msgstr ""
-
-msgid "Hidden / Blank"
 msgstr ""
 
 msgid "Hidden network"
@@ -10319,9 +9506,6 @@ msgstr ""
 msgid "Hops:"
 msgstr ""
 
-msgid "hops:"
-msgstr ""
-
 msgid "Horizontal"
 msgstr ""
 
@@ -10358,6 +9542,9 @@ msgstr ""
 msgid "Hotkey Settings"
 msgstr ""
 
+msgid "Hour display style"
+msgstr ""
+
 msgid "Hourly"
 msgstr ""
 
@@ -10365,9 +9552,6 @@ msgid "Hours Minutes"
 msgstr ""
 
 msgid "Hours Minutes Seconds"
-msgstr ""
-
-msgid "How to release the hardware decoder when switching to software descrambling. 'Quick' releases immediately (faster zapping). 'Normal' performs clean shutdown first (more stable on some boxes). 'Aggressive' performs a full descrambler reset between encrypted channels."
 msgstr ""
 
 msgid "Http(s) stream start delay"
@@ -10383,6 +9567,9 @@ msgid "Hungary"
 msgstr ""
 
 msgid "Hybrid Tuner"
+msgstr ""
+
+msgid "Hyphen '-'"
 msgstr ""
 
 msgid "Hz"
@@ -10460,12 +9647,6 @@ msgstr ""
 msgid "Ido"
 msgstr ""
 
-msgid "If 'never', will force restart despite that after 100 crashes."
-msgstr ""
-
-msgid "If 'never', will write crash log despite that for the first crash."
-msgstr ""
-
 msgid "If an action is user-configurable, its help entry will be flagged with a '(C)' suffix."
 msgstr ""
 
@@ -10491,9 +9672,6 @@ msgid "If enabled, the new GStreamer playback engine will be used."
 msgstr ""
 
 msgid "If EPG available"
-msgstr ""
-
-msgid "If logs are using the set maximum space used the eldest will be deleted."
 msgstr ""
 
 msgid "If the Deep Standby workaround is enabled wait until the system time is synchronized. Depending on the requirement the device wake up will continuing after a maximum of 2 minutes."
@@ -10687,13 +9865,13 @@ msgstr ""
 msgid "Include EPG data"
 msgstr ""
 
-msgid "Include international data *"
+msgid "Include international data"
 msgstr ""
 
-msgid "Include keyboard data"
+msgid "Include keyboard key map data"
 msgstr ""
 
-msgid "Include MultiBoot data *"
+msgid "Include MultiBoot data"
 msgstr ""
 
 msgid "Include network data"
@@ -11013,6 +10191,12 @@ msgstr ""
 msgid "Internal Flash"
 msgstr ""
 
+msgid "Internal flash allows up to 8,000 files and 10 MiB per picon package. Select a disk or SD card in Plugin Browser settings for larger packages."
+msgstr ""
+
+msgid "Internal flash only allows small picon packages."
+msgstr ""
+
 msgid "Internal flash:  %s %s "
 msgstr ""
 
@@ -11206,9 +10390,6 @@ msgid "Javanese"
 msgstr ""
 
 msgid "Jazz"
-msgstr ""
-
-msgid "Jazz Music"
 msgstr ""
 
 msgid "Jersey"
@@ -11568,6 +10749,12 @@ msgstr ""
 msgid "LCN style QuickSelect entry selection"
 msgstr ""
 
+msgid "Learn the USB tuner's frequency offset from a stable DAB+ signal and apply it the next time the tuner starts. Disable this to use a manual offset."
+msgstr ""
+
+msgid "Learned frequency correction"
+msgstr ""
+
 msgid "Leave"
 msgstr ""
 
@@ -11629,9 +10816,6 @@ msgid "LED Standby"
 msgstr ""
 
 msgid "Left"
-msgstr ""
-
-msgid "left"
 msgstr ""
 
 msgid "Left column"
@@ -11734,9 +10918,6 @@ msgid "Limit a DAB+ USB scan to the frequency blocks defined for this region in 
 msgstr ""
 
 msgid "Limit character set for recording filenames"
-msgstr ""
-
-msgid "Limit debug log size (MB)"
 msgstr ""
 
 msgid "Limit east"
@@ -11964,7 +11145,22 @@ msgstr ""
 msgid "Log file '%s' deleted."
 msgstr ""
 
+msgid "Log file location"
+msgstr ""
+
+msgid "Log file quota"
+msgstr ""
+
+msgid "Log file retention"
+msgstr ""
+
+msgid "Log file size limit"
+msgstr ""
+
 msgid "Log file: '%s'  (%s)"
+msgstr ""
+
+msgid "Log files older than the retention period will be deleted."
 msgstr ""
 
 msgid "Log Manager"
@@ -11974,9 +11170,6 @@ msgid "Log python stack trace on spinner"
 msgstr ""
 
 msgid "Log results to harddisk"
-msgstr ""
-
-msgid "Log Retention And Access"
 msgstr ""
 
 msgid "Login"
@@ -11994,13 +11187,7 @@ msgstr ""
 msgid "Logo"
 msgstr ""
 
-msgid "Logs location"
-msgstr ""
-
 msgid "Logs Manager"
-msgstr ""
-
-msgid "Logs older then the set no of days will be deleted."
 msgstr ""
 
 msgid "Logs Settings"
@@ -12264,19 +11451,13 @@ msgstr ""
 msgid "Maxdown: "
 msgstr ""
 
+msgid "Maximum CPU frequency"
+msgstr ""
+
 msgid "Maximum minutes to jump %d!"
 msgstr ""
 
-msgid "Maximum no of days"
-msgstr ""
-
 msgid "Maximum number of days in EPG"
-msgstr ""
-
-msgid "Maximum space used (MB)"
-msgstr ""
-
-msgid "Maximum time to wait for the first descrambling key (CW) before starting the decoder. 'Disabled' starts the decoder immediately without waiting."
 msgstr ""
 
 msgid "Mayotte"
@@ -12393,6 +11574,9 @@ msgstr ""
 msgid "Merging time shift files"
 msgstr ""
 
+msgid "Meridiem (AM/PM) display"
+msgstr ""
+
 msgid "Merlin EPG Center"
 msgstr ""
 
@@ -12436,6 +11620,9 @@ msgid "MiniDLNA Settings"
 msgstr ""
 
 msgid "Minimum age %d years"
+msgstr ""
+
+msgid "Minimum CPU frequency"
 msgstr ""
 
 msgid "Minimum difference between idle and moving current."
@@ -12543,6 +11730,9 @@ msgid "Montenegro"
 msgstr ""
 
 msgid "month"
+msgstr ""
+
+msgid "Month display style"
 msgstr ""
 
 msgid "Monthly"
@@ -13028,6 +12218,9 @@ msgstr ""
 msgid "Multiple service support"
 msgstr ""
 
+msgid "Multiple transponders"
+msgstr ""
+
 msgid "Multisat"
 msgstr ""
 
@@ -13109,16 +12302,13 @@ msgstr ""
 msgid "Narration"
 msgstr ""
 
-msgid "National music"
-msgstr ""
-
 msgid "National Music"
 msgstr ""
 
 msgid "Native"
 msgstr ""
 
-msgid "Native name (Ascdending)"
+msgid "Native name (Ascending)"
 msgstr ""
 
 msgid "Native name (Descending)"
@@ -13224,9 +12414,6 @@ msgstr ""
 msgid "Network Credentials"
 msgstr ""
 
-msgid "Network ID"
-msgstr ""
-
 msgid "Network Information"
 msgstr ""
 
@@ -13329,7 +12516,7 @@ msgstr ""
 msgid "Network-ID"
 msgstr ""
 
-msgid "Neutrino  (keymap.ntr)"
+msgid "Neutrino (keymap.ntr)"
 msgstr ""
 
 msgid "Never"
@@ -13485,6 +12672,9 @@ msgstr ""
 msgid "No age block"
 msgstr ""
 
+msgid "No AM/PM display"
+msgstr ""
+
 msgid "No cable tuner found!"
 msgstr ""
 
@@ -13512,6 +12702,9 @@ msgstr ""
 msgid ""
 "No data on transponder!\n"
 "(Timeout reading PAT)"
+msgstr ""
+
+msgid "No day name"
 msgstr ""
 
 msgid "No delay"
@@ -13560,9 +12753,6 @@ msgid "No HDD found or HDD not initialized!"
 msgstr ""
 
 msgid "No hosts found yet - still scanning..."
-msgstr ""
-
-msgid "No Internet connection"
 msgstr ""
 
 msgid "No Internet connection available!"
@@ -13873,6 +13063,9 @@ msgstr ""
 msgid "not used"
 msgstr ""
 
+msgid "Not yet measured"
+msgstr ""
+
 msgid "NOTE: The directory/file '%s' exists and will be overwritten!"
 msgstr ""
 
@@ -13927,6 +13120,9 @@ msgid "Number and name"
 msgstr ""
 
 msgid "Number and picon"
+msgstr ""
+
+msgid "Number of crashes to show and log"
 msgstr ""
 
 msgid "Number of digits in service number"
@@ -14010,9 +13206,6 @@ msgstr ""
 msgid "Oldies"
 msgstr ""
 
-msgid "Oldies Music"
-msgstr ""
-
 msgid "Olympic blue"
 msgstr ""
 
@@ -14040,7 +13233,28 @@ msgstr ""
 msgid "Once"
 msgstr ""
 
+msgid "One digit"
+msgstr ""
+
+msgid "One digit (12 hour time)"
+msgstr ""
+
+msgid "One digit (24 hour time)"
+msgstr ""
+
+msgid "One digit, space padded"
+msgstr ""
+
+msgid "One digit, space padded (12 hour time)"
+msgstr ""
+
+msgid "One digit, space padded (24 hour time)"
+msgstr ""
+
 msgid "One line"
+msgstr ""
+
+msgid "One space ' '"
 msgstr ""
 
 msgid "ONID"
@@ -14071,9 +13285,6 @@ msgid "Only HD"
 msgstr ""
 
 msgid "Only in Standby"
-msgstr ""
-
-msgid "Only log debug information of GStreamer category. * means all categories."
 msgstr ""
 
 msgid "Only move the dish quickly after this hour."
@@ -14679,7 +13890,7 @@ msgstr ""
 msgid "PDC"
 msgstr ""
 
-msgid "Peak load (max queued requests per workerthread)"
+msgid "Peak load (max queued requests per worker thread)"
 msgstr ""
 
 msgid "Percentage"
@@ -14704,6 +13915,12 @@ msgid "Perform an on-line flash instead"
 msgstr ""
 
 msgid "Performing arts"
+msgstr ""
+
+msgid "Period '.'"
+msgstr ""
+
+msgid "Period and space '. '"
 msgstr ""
 
 msgid "Permanently delete all recordings in the trashcan?"
@@ -15038,6 +14255,9 @@ msgstr ""
 msgid "Please select a category."
 msgstr ""
 
+msgid "Please select a distribution from which you would like to flash an image:"
+msgstr ""
+
 msgid "Please select a line to edit or select add to create new line."
 msgstr ""
 
@@ -15048,6 +14268,9 @@ msgid "Please select a play list..."
 msgstr ""
 
 msgid "Please select a resolution..."
+msgstr ""
+
+msgid "Please select a target directory."
 msgstr ""
 
 msgid "Please select an aspect ratio..."
@@ -15447,6 +14670,12 @@ msgstr ""
 msgid "Preparation time for recording"
 msgstr ""
 
+msgid "Preparing picon storage. Existing picons will be preserved. Please wait..."
+msgstr ""
+
+msgid "Preparing picon storage. Please wait..."
+msgstr ""
+
 msgid "Preparing... Please wait"
 msgstr ""
 
@@ -15688,7 +14917,7 @@ msgstr ""
 msgid "Program '%s' needs to be installed to perform this action. Do you want to install the '%s' package to install the program?"
 msgstr ""
 
-msgid "Programme type (PTY)"
+msgid "Program type (PTY)"
 msgstr ""
 
 msgid "Progress"
@@ -15964,9 +15193,6 @@ msgstr ""
 msgid "Read failled"
 msgstr ""
 
-msgid "Read Only"
-msgstr ""
-
 msgid "Read Userdata from 'ncam.conf'"
 msgstr ""
 
@@ -16147,6 +15373,11 @@ msgid "Recording And Status Indicators"
 msgstr ""
 
 msgid "Recording failed"
+msgstr ""
+
+msgid ""
+"Recording failed because the channel's programme information could not be received.\n"
+"%s"
 msgstr ""
 
 msgid "Recording Filenames And Data"
@@ -16687,6 +15918,9 @@ msgstr ""
 msgid "Replace the static radio background with pictures transmitted by the current DAB+ station."
 msgstr ""
 
+msgid "Repository: %s"
+msgstr ""
+
 msgid "Require authentication for http streams"
 msgstr ""
 
@@ -16975,9 +16209,6 @@ msgstr ""
 msgid "Right"
 msgstr ""
 
-msgid "right"
-msgstr ""
-
 msgid "Right column"
 msgstr ""
 
@@ -17009,9 +16240,6 @@ msgid "Right, wrapped"
 msgstr ""
 
 msgid "Rock"
-msgstr ""
-
-msgid "Rock Music"
 msgstr ""
 
 msgid "Rock/Pop"
@@ -17597,6 +16825,9 @@ msgstr ""
 msgid "Second cable of motorized LNB"
 msgstr ""
 
+msgid "Second separator"
+msgstr ""
+
 msgid "Secondary DNS (IPv4)"
 msgstr ""
 
@@ -17661,9 +16892,6 @@ msgid "Select 'Enable' to start the CI+ helper."
 msgstr ""
 
 msgid "Select 'Enabled' if this tuner has a signal cable connected, otherwise select 'Nothing connected'."
-msgstr ""
-
-msgid "Select 'No' to only write a log message to the debug log file."
 msgstr ""
 
 msgid "Select 'Polarization' if using a 'Universal' LNB, otherwise consult your LNB specifications."
@@ -17960,6 +17188,9 @@ msgstr ""
 msgid "Select a bouquet"
 msgstr ""
 
+msgid "Select a connected disk or SD card for the picons."
+msgstr ""
+
 msgid "Select a debug log file to view:"
 msgstr ""
 
@@ -18163,9 +17394,6 @@ msgstr ""
 msgid "Select how the arrow buttons 'UP', 'DOWN', 'LEFT' or 'RIGHT' will act during seek actions."
 msgstr ""
 
-msgid "Select how the descrambled data stream is processed. 'Automatic' uses asynchronous writes (lower CPU usage) with automatic fallback to synchronous if kernel AIO is not supported. 'Synchronous' forces blocking writes (stable, most compatible)."
-msgstr ""
-
 msgid "Select how the number buttons will act during seek actions."
 msgstr ""
 
@@ -18328,6 +17556,9 @@ msgstr ""
 msgid "Select the AI-Powered Translation target language."
 msgstr ""
 
+msgid "Select the AM/PM indication for a 12 hour clock. This is ignored for a 24 hour clock."
+msgstr ""
+
 msgid "Select the amount of time to wait, after a task error, before trying to run the task again."
 msgstr ""
 
@@ -18346,7 +17577,7 @@ msgstr ""
 msgid "Select the character set (iocharset) to be used to match/translate remote filenames."
 msgstr ""
 
-msgid "Select the color of the built-in busy spinner. Custom PNG spinners keep their own colors."
+msgid "Select the color of the built-in busy spinner."
 msgstr ""
 
 msgid "Select the color to be used for the AI-Powered Translation text."
@@ -18439,6 +17670,18 @@ msgstr ""
 msgid "Select the display sequence of previously visited services."
 msgstr ""
 
+msgid "Select the display style for dates. The screen display will be based on your choices but can be influenced by the skin."
+msgstr ""
+
+msgid "Select the display style for day of the week. The screen display will be based on your choice but can be influenced by the skin."
+msgstr ""
+
+msgid "Select the display style for hours/times."
+msgstr ""
+
+msgid "Select the display style for months. The screen display will be based on your choices but can be influenced by the skin."
+msgstr ""
+
 msgid "Select the DNS server(s) that will be used to lookup hostnames to resolve IP addresses."
 msgstr ""
 
@@ -18464,6 +17707,9 @@ msgid "Select the first item in the list"
 msgstr ""
 
 msgid "Select the function to be assigned to this button."
+msgstr ""
+
+msgid "Select the GStreamer categories to be logged."
 msgstr ""
 
 msgid "Select the HDMI colorimetry used while HDR content is shown. This option is only used if 'HDMI Colorimetry' is set to 'Auto'."
@@ -18499,6 +17745,9 @@ msgstr ""
 msgid "Select the layout of the installed plugins in the Plugin Browser screen."
 msgstr ""
 
+msgid "Select the level of detail to be added to the GStreamer log files."
+msgstr ""
+
 msgid "Select the list of LCN rules to be applied to the scan."
 msgstr ""
 
@@ -18511,10 +17760,16 @@ msgstr ""
 msgid "Select the location where the picon files will be installed."
 msgstr ""
 
+msgid "Select the lowest frequency these CPU cores may run at."
+msgstr ""
+
 msgid "Select the lowest frequency these CPU cores may run at. This frequency is also used in standby."
 msgstr ""
 
 msgid "Select the manufacturer of your SCR device. If the manufacturer is not listed, set 'SCR' to 'User defined' and enter the device parameters manually according to its specifications."
+msgstr ""
+
+msgid "Select the maximum size of any single log file. Larger files are trimmed regularly by removing the oldest entries."
 msgstr ""
 
 msgid "Select the method of restoring screen resolution and framebuffer when leaving teletext."
@@ -18562,7 +17817,13 @@ msgstr ""
 msgid "Select the No / False response"
 msgstr ""
 
+msgid "Select the number of crashes for which a recovery will be attempted before a GUI restart is forced. If 'Never' is selected a GUI restart will be forced after 100 crashes."
+msgstr ""
+
 msgid "Select the number of events to be kept in the time shift buffer. Events in excess of this limit will be removed during cleanup. A buffer may contain several physical file parts, which count as one. Buffers still in use remain protected, so the limit may be temporarily exceeded."
+msgstr ""
+
+msgid "Select the number of Python crashes that will show the crash screen and write a crash log. Later crashes are hidden until the restart limit has been reached. If 'Never' is selected the first crash will still be logged."
 msgstr ""
 
 msgid "Select the number of times to retry a task if an error occurs when running the task."
@@ -18637,6 +17898,21 @@ msgstr ""
 msgid "Select the security protocol that will be used to access the selected wireless network."
 msgstr ""
 
+msgid "Select the separator between the date and the time elements."
+msgstr ""
+
+msgid "Select the separator between the day and the date elements."
+msgstr ""
+
+msgid "Select the separator between the first two date elements."
+msgstr ""
+
+msgid "Select the separator between the second two date elements."
+msgstr ""
+
+msgid "Select the separator between the time elements."
+msgstr ""
+
 msgid "Select the share protocol to be used, SMB (Windows-style shares) or NFS (Mac and Linux shares)."
 msgstr ""
 
@@ -18674,6 +17950,12 @@ msgid "Select the start time after which this timer can be activated. Before thi
 msgstr ""
 
 msgid "Select the starting/initial column to be activated on File Commander start up."
+msgstr ""
+
+msgid "Select the style for displaying dates."
+msgstr ""
+
+msgid "Select the suffix character to be appended to the date string. This is used for some locales."
 msgstr ""
 
 msgid "Select the Swap File Size:"
@@ -18928,6 +18210,9 @@ msgstr ""
 msgid "Selecting this option allows you to configure a group of satellites in one block."
 msgstr ""
 
+msgid "Semicolon ';'"
+msgstr ""
+
 msgid "Send DiSEqC"
 msgstr ""
 
@@ -18940,7 +18225,7 @@ msgstr ""
 msgid "Sensibility skips"
 msgstr ""
 
-msgid "Seperate titles with a main menu"
+msgid "Separate titles with a main menu"
 msgstr ""
 
 msgid "Sequence repeat"
@@ -19324,6 +18609,9 @@ msgstr ""
 msgid "Set the time options.\n\nPress YELLOW to set the time zone via geolocation."
 msgstr ""
 
+msgid "Set the time prefix for each line in the log file. The 'Boot time' is the number of seconds since your %s %s was last booted."
+msgstr ""
+
 msgid "Set the time to hide the InfoBar."
 msgstr ""
 
@@ -19391,9 +18679,6 @@ msgid "Set to the desired primetime minutes."
 msgstr ""
 
 msgid "Set to what you want the button to do."
-msgstr ""
-
-msgid "Set to yes for debugging the root cause of a spinner."
 msgstr ""
 
 msgid "Set up network"
@@ -19753,9 +19038,6 @@ msgstr ""
 msgid "Show commit log information"
 msgstr ""
 
-msgid "Show crash info on screen and write crash log for x times"
-msgstr ""
-
 msgid "Show crypto icons"
 msgstr ""
 
@@ -19763,6 +19045,9 @@ msgid "Show crypto info in InfoBar"
 msgstr ""
 
 msgid "Show current directory"
+msgstr ""
+
+msgid "Show CW notifications"
 msgstr ""
 
 msgid "Show DAB+ slideshow"
@@ -19960,7 +19245,7 @@ msgstr ""
 msgid "Show Log"
 msgstr ""
 
-msgid "Show Log Manager in Extension Menu"
+msgid "Show Log Manager in Extensions"
 msgstr ""
 
 msgid "Show M2k packages"
@@ -20140,7 +19425,7 @@ msgstr ""
 msgid "Show Python packages"
 msgstr ""
 
-msgid "Show radio text, slideshow pictures or only the station logo on the receiver's color display. Slideshow mode falls back to the station logo; logo-only mode never shows slides. If no station logo is available, the DAB+ logo is shown. This setting is independent of the TV slideshow."
+msgid "Show radio text, slideshow pictures or only the station logo on the receiver's color display. Depending on the display skin, radio text may also appear beside pictures. Slideshow mode falls back to the station logo; logo-only mode never shows slides. If no station logo is available, the DAB+ logo is shown. This setting is independent of the TV slideshow."
 msgstr ""
 
 msgid "Show record indicator"
@@ -20381,6 +19666,9 @@ msgid "Showbiz"
 msgstr ""
 
 msgid "Showiframe"
+msgstr ""
+
+msgid "Shows a short message on screen when a descrambling key (CW) arrives too late or does not open the channel. The details are always written to the debug log."
 msgstr ""
 
 msgid "Shows available plugins. Here you can download and install them"
@@ -20927,9 +20215,6 @@ msgstr ""
 msgid "Sorry Inadyn Config is Missing"
 msgstr ""
 
-msgid "Sorry it is only possible to record 2 channels at once!"
-msgstr ""
-
 msgid "Sorry MediaScanner is not installed!"
 msgstr ""
 
@@ -20943,6 +20228,9 @@ msgid "Sorry uShare Config is Missing"
 msgstr ""
 
 msgid "Sorry, %s has not been installed!"
+msgstr ""
+
+msgid "Sorry, it is only possible to record 2 channels at once!"
 msgstr ""
 
 msgid "Sorry, no backups found!"
@@ -21041,6 +20329,12 @@ msgid "South Ndebele"
 msgstr ""
 
 msgid "South Sudan"
+msgstr ""
+
+msgid "Space ' '"
+msgstr ""
+
+msgid "Space Hyphen Space ' - '"
 msgstr ""
 
 msgid "Space to reserve for recordings (GB)"
@@ -21334,9 +20628,6 @@ msgstr ""
 msgid "Stereo"
 msgstr ""
 
-msgid "stereo"
-msgstr ""
-
 msgid "Stop"
 msgstr ""
 
@@ -21541,6 +20832,9 @@ msgstr ""
 msgid "Style:"
 msgstr ""
 
+msgid "Subchannel ID"
+msgstr ""
+
 msgid "Subnet mask"
 msgstr ""
 
@@ -21620,6 +20914,9 @@ msgid "successful"
 msgstr ""
 
 msgid "Sudan"
+msgstr ""
+
+msgid "Suffix character"
 msgstr ""
 
 msgid "Suitable for ages 12+"
@@ -21727,7 +21024,13 @@ msgstr ""
 msgid "Switch HDR type by content"
 msgstr ""
 
+msgid "Switch off HDMI sound when listening through an optical receiver."
+msgstr ""
+
 msgid "Switch off the TV to correct input"
+msgstr ""
+
+msgid "Switch the fan on at"
 msgstr ""
 
 msgid "Switch to 720p video"
@@ -21830,9 +21133,6 @@ msgid "Sync time using"
 msgstr ""
 
 msgid "Synchronize system time using transponder or Internet."
-msgstr ""
-
-msgid "Synchronous"
 msgstr ""
 
 msgid "Syrian Arab Republic"
@@ -22111,9 +21411,6 @@ msgstr ""
 msgid "Thank you for using and completing the wizard. The %s %s needs to restart.\n\nPlease press OK to restart the %s %s."
 msgstr ""
 
-msgid "The %s %s does not have an Internet connection."
-msgstr ""
-
 msgid "The %s %s has a limited memory capacity. A swap file is required to increase the amount of available memory otherwise the %s %s may not work properly. Select the target device to hold the swap file.\n\nPress EXIT if you do not want to create it."
 msgstr ""
 
@@ -22124,11 +21421,6 @@ msgid "The %s %s stores the EPG data every selected number of hours."
 msgstr ""
 
 msgid "The %s %s will reboot within 1 seconds."
-msgstr ""
-
-msgid ""
-"The %s plugin is not installed!\n"
-"Please install it."
 msgstr ""
 
 msgid "The '%s' commit log can't be retrieved, please try again later."
@@ -22198,6 +21490,9 @@ msgstr ""
 msgid "The continuation recording could not be identified safely. Both recordings have been kept and will not be merged."
 msgstr ""
 
+msgid "The control word received does not open this channel"
+msgstr ""
+
 msgid "The current time shift buffer is no longer available."
 msgstr ""
 
@@ -22213,6 +21508,9 @@ msgid ""
 msgstr ""
 
 msgid "The default settings are wake up time - 5 minutes and timer begin time + 5 minutes. This setting changed the time window before the wake up time. So can be detected a wake up by a timer even at very early starting receivers."
+msgstr ""
+
+msgid "The destination '%s' already exists. Choose an empty destination or move the picons manually."
 msgstr ""
 
 msgid "The detailed information is intended for developers only."
@@ -22246,6 +21544,9 @@ msgstr ""
 msgid ""
 "The EPGSearch plugin is not installed!\n"
 "Please install it."
+msgstr ""
+
+msgid "The fan switches on when the SoC or the RAM reaches this temperature and off again %d °C below it."
 msgstr ""
 
 msgid "The file '%s' has been changed. Do you want to discard the changes?"
@@ -22288,6 +21589,11 @@ msgstr ""
 msgid "The Kexec Multiboot is Enabled"
 msgstr ""
 
+msgid ""
+"The Kodi plugin is not installed!\n"
+"Please install it."
+msgstr ""
+
 msgid "The local share name must not contain spaces, slashes or '#' and must not be '.' or '..'."
 msgstr ""
 
@@ -22317,10 +21623,30 @@ msgstr ""
 msgid "The mount point '%s' is used by more than one share."
 msgstr ""
 
+msgid ""
+"The PanelExtra plugin is not installed!\n"
+"Please install it."
+msgstr ""
+
 msgid "The panic channel was not found. Please select it again in Channel Selection Settings."
 msgstr ""
 
-msgid "The picon directory already exists and must be removed. Do you want to proceed?"
+msgid "The picon destination has too few free file entries (inodes). Select a smaller picon package or another storage device."
+msgstr ""
+
+msgid "The picon destination is read-only or does not have enough free space."
+msgstr ""
+
+msgid "The picon destination must be outside the existing picon directory."
+msgstr ""
+
+msgid "The picon package could not be installed. Check the install location, free space and available file entries (inodes) on the image and the destination."
+msgstr ""
+
+msgid "The picon path '%s' is not a directory."
+msgstr ""
+
+msgid "The picon storage device is read-only or full."
 msgstr ""
 
 msgid "The PIN code entered is incorrect!"
@@ -22361,6 +21687,9 @@ msgstr ""
 msgid "The running Enigma2 version cannot safely save an active time shift buffer."
 msgstr ""
 
+msgid "The running image slot could not be identified. Nothing was flashed."
+msgstr ""
+
 msgid "The running system's file system cannot be checked."
 msgstr ""
 
@@ -22390,6 +21719,16 @@ msgid ""
 "The sleep timer wants to set the %s %s to %s.\n"
 "\n"
 "Do that now or extend the timer?"
+msgstr ""
+
+msgid ""
+"The spzCAMD plugin is not installed!\n"
+"Please install it."
+msgstr ""
+
+msgid ""
+"The spzWeather plugin is not installed!\n"
+"Please install it."
 msgstr ""
 
 msgid "The storage check did not finish. Please check the device or network and try again."
@@ -22748,13 +22087,13 @@ msgstr ""
 msgid "This option set the level of suppression of mosquito noise (Mosquito Noise is random aliasing as a result of strong compression). Obviously this goes at the cost of picture details."
 msgstr ""
 
-msgid "This option sets  the picture contrast."
-msgstr ""
-
 msgid "This option sets the picture brightness."
 msgstr ""
 
 msgid "This option sets the picture color space."
+msgstr ""
+
+msgid "This option sets the picture contrast."
 msgstr ""
 
 msgid "This option sets the picture flesh tones."
@@ -22779,9 +22118,6 @@ msgid "this recording"
 msgstr ""
 
 msgid "This service is protected by a parental control PIN!"
-msgstr ""
-
-msgid "This sets the prefix for each line in the debug log. The 'Boot time' is the number of seconds since your %s %s was last booted."
 msgstr ""
 
 msgid "This setting allows the tuner configuration to be a duplication of another configured tuner."
@@ -22849,6 +22185,9 @@ msgstr ""
 msgid "Time for next LCD scrolling"
 msgstr ""
 
+msgid "Time Format"
+msgstr ""
+
 msgid "Time jump avoid zero step size"
 msgstr ""
 
@@ -22864,10 +22203,7 @@ msgstr ""
 msgid "Time jump: Use normal fast forward for speeds"
 msgstr ""
 
-msgid "Time Settings"
-msgstr ""
-
-msgid "Time Setup Actions"
+msgid "Time separator"
 msgstr ""
 
 msgid "Time shift buffer location"
@@ -22901,9 +22237,6 @@ msgid "Time Shift Settings"
 msgstr ""
 
 msgid "Time shift will get saved at end of event."
-msgstr ""
-
-msgid "Time style"
 msgstr ""
 
 msgid "Time taken for the backup:"
@@ -23337,9 +22670,6 @@ msgstr ""
 msgid "Try to find used transponders in terrestrial network.. please wait..."
 msgstr ""
 
-msgid "Try to prevent reboots for software errors and maintain of the availability for the receiver."
-msgstr ""
-
 msgid "Try to send repeated commands if not all commands were executed (e.g. TV wake up, but not switched to correct input)."
 msgstr ""
 
@@ -23538,7 +22868,19 @@ msgstr ""
 msgid "Twin Tuner"
 msgstr ""
 
+msgid "Two digits"
+msgstr ""
+
+msgid "Two digits (12 hour time)"
+msgstr ""
+
+msgid "Two digits (24 hour time)"
+msgstr ""
+
 msgid "Two lines"
+msgstr ""
+
+msgid "Two spaces '  '"
 msgstr ""
 
 msgid "Two tuners share one SAT input and one C/T input. Reception types switch automatically. Use compatible SAT settings and separate Unicable User Bands. Cable and terrestrial reception cannot run together."
@@ -23607,6 +22949,15 @@ msgstr ""
 msgid "Ukrainian"
 msgstr ""
 
+msgid "Unable to access '%s'."
+msgstr ""
+
+msgid "Unable to access the script directory."
+msgstr ""
+
+msgid "Unable to change the picon storage location: %s"
+msgstr ""
+
 msgid "Unable to check HDD replacement: %s"
 msgstr ""
 
@@ -23623,6 +22974,9 @@ msgid "Unable to inherit the User Band for LNB %d: LNB 1 %s!"
 msgstr ""
 
 msgid "Unable to open tuner (%d)"
+msgstr ""
+
+msgid "Unable to prepare picon storage: %s"
 msgstr ""
 
 msgid "Unable to prepare the bouquet update. The scan will continue without updating bouquets."
@@ -23664,9 +23018,6 @@ msgstr ""
 msgid "Unable to validate the Unicable position for LNB %d: %s!"
 msgstr ""
 
-msgid "Unable to write the time shift event information."
-msgstr ""
-
 msgid "Unattended upgrade without GUI"
 msgstr ""
 
@@ -23674,6 +23025,9 @@ msgid "unavailable"
 msgstr ""
 
 msgid "Unavailable"
+msgstr ""
+
+msgid "Unavailable: %s"
 msgstr ""
 
 msgid "Undefined"
@@ -23829,7 +23183,7 @@ msgstr ""
 msgid "UP/DOWN buttons also for 'all up/down'"
 msgstr ""
 
-msgid "UP80  (keymap.u80)"
+msgid "UP80 (keymap.u80)"
 msgstr ""
 
 msgid "Update"
@@ -23991,6 +23345,12 @@ msgid "Use alternate GitHub DNS"
 msgstr ""
 
 msgid "Use an alternative smaller screen."
+msgstr ""
+
+msgid "Use an integrated spinner with color"
+msgstr ""
+
+msgid "Use an integrated spinner with color."
 msgstr ""
 
 msgid "Use as HDD replacement"
@@ -24260,7 +23620,7 @@ msgstr ""
 msgid "Used:"
 msgstr ""
 
-msgid "User  (keymap.usr)"
+msgid "User (keymap.usr)"
 msgstr ""
 
 msgid "User - Bouquets"
@@ -24573,9 +23933,6 @@ msgid "Virtual Keyboard Text:"
 msgstr ""
 
 msgid "Visual impaired commentary"
-msgstr ""
-
-msgid "VMC"
 msgstr ""
 
 msgid "VMGM (intro trailer)"
@@ -24943,6 +24300,9 @@ msgstr ""
 msgid "When 'Enabled', the timer view will show the free space on the target device. This will wake the device from sleep mode."
 msgstr ""
 
+msgid "When disabled, skip recordings already indexed by E2MDB with the same title and descriptions. If the database is unavailable or the match is uncertain, record normally."
+msgstr ""
+
 msgid "When enabled, a new buffer is started for each event. When disabled, a continuous buffer is kept across different events. File systems such as FAT32 still require physical file parts, which are played as one buffer. Cleanup does not limit the size of an active buffer."
 msgstr ""
 
@@ -24965,6 +24325,9 @@ msgid "When enabled, a recording is allowed to interrupt live TV, when there are
 msgstr ""
 
 msgid "When enabled, a warning will be displayed if a command will stop time shift. An option to stop or to continue the time shift will be displayed."
+msgstr ""
+
+msgid "When enabled, action map data will be added to the debug log file."
 msgstr ""
 
 msgid "When enabled, AIT data will be included in http streams. This allows a client receiver to use HbbTV."
@@ -25000,6 +24363,12 @@ msgstr ""
 msgid "When enabled, automatically save completed time shift buffers as recordings. This applies to newly started buffers. With event splitting disabled, saving starts when the buffer is stopped. Saved recordings are not removed by the time shift cleanup."
 msgstr ""
 
+msgid "When enabled, available keyboard key map file details will be added to the debug log file."
+msgstr ""
+
+msgid "When enabled, bouquet database information will be added to the debug log file."
+msgstr ""
+
 msgid "When enabled, connection via saved network is attempted when the Wi-Fi adapter connects."
 msgstr ""
 
@@ -25009,7 +24378,13 @@ msgstr ""
 msgid "When enabled, continue to the next bouquet when the last channel of the current bouquet is reached while changing channels."
 msgstr ""
 
+msgid "When enabled, core dump files will be created. Core dumps are helpful for developers in case of a FATAL SIGNAL crash in the C++ code. Core dump files can be large so adjust the log space quota and select an appropriate log file location."
+msgstr ""
+
 msgid "When enabled, deleted recordings are moved to the trashcan, instead of being deleted immediately."
+msgstr ""
+
+msgid "When enabled, detailed DAB+ receiver, packet, MOT and SPI information will be added to the debug log file."
 msgstr ""
 
 msgid "When enabled, do not automatically switch to live TV when playback reaches the end of the time shift buffer. Enable this only for plugins that require continued time shift playback, such as alternative audio plugins."
@@ -25021,10 +24396,37 @@ msgstr ""
 msgid "When enabled, external subtitles will be always turned on for playback movie."
 msgstr ""
 
+msgid "When enabled, extra DVB details will be added to the debug log file."
+msgstr ""
+
+msgid "When enabled, extra DVB scan data will be added to the debug log file."
+msgstr ""
+
+msgid "When enabled, extra DVB time sync data will be added to the debug log file."
+msgstr ""
+
+msgid "When enabled, extra EPG data will be added to the debug log file."
+msgstr ""
+
+msgid "When enabled, extra information will be added to the log file to try and explain the reason why the spinner is being displayed."
+msgstr ""
+
+msgid "When enabled, extra teletext details will be added to the debug log file."
+msgstr ""
+
 msgid "When enabled, graphical DVB subtitles are preferred over teletext subtitles, when both types are available."
 msgstr ""
 
 msgid "When enabled, graphical DVB subtitles will be displayed at their original position."
+msgstr ""
+
+msgid "When enabled, GStreamer debug log files will be created. GStreamer log files contain detailed information documenting most of the GStreamer actions and functions. These logs can assist the developers to find and fix issues in GStreamer."
+msgstr ""
+
+msgid "When enabled, GStreamer pipeline graph files will be created for software decoded media files. These are '.dot' files that describe the topology of the media playback pipeline, along with the capabilities negotiated in each link."
+msgstr ""
+
+msgid "When enabled, international language and country information detected during system boot will be added to the debug log file."
 msgstr ""
 
 msgid "When enabled, it is possible to leave the movie player with exit."
@@ -25033,10 +24435,19 @@ msgstr ""
 msgid "When enabled, keep the Wi-Fi adapter in low-power scan mode during Standby to allow the receiver to be powered on by a remote network signal (Magic Packet)."
 msgstr ""
 
+msgid "When enabled, log files will be created. Log files contain detailed information documenting most of the system actions and functions. These logs can assist the developers to find and fix issues in the system."
+msgstr ""
+
 msgid "When enabled, map root to nobody (more secure). When disabled, full root access is available."
 msgstr ""
 
 msgid "When enabled, measure power consumption to detect when the rotor stops turning (when supported by the tuner)."
+msgstr ""
+
+msgid "When enabled, MultiBoot information detected during system boot will be added to the debug log file."
+msgstr ""
+
+msgid "When enabled, network information will be added to the debug log file."
 msgstr ""
 
 msgid "When enabled, network trashcans are probed for cleaning."
@@ -25048,13 +24459,31 @@ msgstr ""
 msgid "When enabled, obtain the IP address, subnet mask, gateway, and DNS settings automatically via DHCP."
 msgstr ""
 
+msgid "When enabled, opkg package manager output data will be added to the debug log file."
+msgstr ""
+
 msgid "When enabled, pressing '0' will zap you to the selected panic channel and delete your zap-history."
 msgstr ""
 
 msgid "When enabled, reformat subtitles to match the width of the screen."
 msgstr ""
 
+msgid "When enabled, remote control definition and mapping data will be added to the debug log file."
+msgstr ""
+
+msgid "When enabled, screen names and resolution data will be added to the debug log file."
+msgstr ""
+
 msgid "When enabled, SDT and BAT data will be included in http streams."
+msgstr ""
+
+msgid "When enabled, SEC/DiSEqC debug data will be added to the debug log file."
+msgstr ""
+
+msgid "When enabled, seconds will be shown in time displays. The seconds display will be based on your selection but will be influenced by code and space requirements and the skin."
+msgstr ""
+
+msgid "When enabled, seek/time shift debugging data will be added to the debug log file."
 msgstr ""
 
 msgid "When enabled, show channel numbers in the channel selection screen."
@@ -25063,10 +24492,16 @@ msgstr ""
 msgid "When enabled, show status or error messages."
 msgstr ""
 
+msgid "When enabled, show the Log Manager option in the Extensions screen."
+msgstr ""
+
 msgid "When enabled, specify custom DNS settings for this adapter instead of using the global DNS settings."
 msgstr ""
 
 msgid "When enabled, stops time shift from being used if a recording is in progress. This is advisable for USB sticks or other slow media."
+msgstr ""
+
+msgid "When enabled, storage device information detected during system boot and hot plug events will be added to the debug log file."
 msgstr ""
 
 msgid "When enabled, subtitles for the hearing impaired can be used."
@@ -25079,6 +24514,9 @@ msgid "When enabled, teletext pages will be cached, allowing faster access."
 msgstr ""
 
 msgid "When enabled, teletext subtitles will be displayed at their original position."
+msgstr ""
+
+msgid "When enabled, text encoding information will be added to the debug log file."
 msgstr ""
 
 msgid "When enabled, the connected AV receiver or soundbar will automatically be switched off."
@@ -25138,6 +24576,15 @@ msgstr ""
 msgid "When enabled, time shift starts automatically in background after the selected time."
 msgstr ""
 
+msgid "When enabled, timer debugging data will be added to the debug log file."
+msgstr ""
+
+msgid "When enabled, try to prevent restarts for recoverable software errors so as to maintain the availability of the receiver."
+msgstr ""
+
+msgid "When enabled, turn on the software descrambling of CSA-ALT services. Takes effect with the next channel switch."
+msgstr ""
+
 msgid "When enabled, unused time shift buffers are deleted when changing services. When disabled, the buffers are managed as normal. Keeping temporary buffers does not create permanent recordings. Saved recordings are not affected."
 msgstr ""
 
@@ -25181,6 +24628,9 @@ msgid "When the receiver wakes from Standby, announce it as the active source so
 msgstr ""
 
 msgid "When the red box is correctly visible press the GREEN button to save the settings and exit."
+msgstr ""
+
+msgid "When the sum of the log file sizes exceeds the selected quota the oldest log files will be deleted until the quota limit is restored."
 msgstr ""
 
 msgid "When tuned to a service, the system normally scans the transponder for changes and saves them. Enable only if you know what you're doing."
@@ -25437,6 +24887,9 @@ msgstr ""
 msgid "Yes, show RecordTimer if unavailable"
 msgstr ""
 
+msgid "Yesterday"
+msgstr ""
+
 msgid "Yiddish"
 msgstr ""
 
@@ -25567,7 +25020,7 @@ msgstr ""
 msgid "Your current collection will get lost!"
 msgstr ""
 
-msgid "Your email address is used to login to IceTV services."
+msgid "Your email address is used to log in to IceTV services."
 msgstr ""
 
 msgid "Your existing IceTV password."
@@ -25599,9 +25052,6 @@ msgid "Your receiver can use SCPC optimized search range. Consult your receiver'
 msgstr ""
 
 msgid "Your receiver can use tone amplitude. Consult your receiver's manual for more information."
-msgstr ""
-
-msgid "Your receiver does not have an Internet connection"
 msgstr ""
 
 msgid "Your Receiver has a Software problem detected. Since the last reboot it has occurred %d times.\n"

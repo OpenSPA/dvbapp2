@@ -3,7 +3,7 @@ from types import CodeType
 
 from enigma import eRCInput, eStack, eTimer, eWindow
 
-from skin import applyAllAttributes, menus, readSkin, screens, setups
+from skin import applyAllAttributes, menus, readSkin, screens, setups, variables
 from Components.ActionMap import HelpableActionMap
 from Components.config import config
 from Components.GUIComponent import GUIComponent
@@ -40,6 +40,7 @@ class Screen(dict):
 		self.onShown = []
 		self.onShow = []
 		self.onHide = []
+		self.activeComponents = []
 		self.execing = False
 		self.shown = True
 		self.alreadyShown = False  # Already shown is false until the screen is really shown (after creation).
@@ -109,6 +110,13 @@ class Screen(dict):
 		self.hide()
 		for method in self.onClose:
 			method()
+		# Screen inherits from dict, so remove by identity rather than equal contents.
+		allDialogs = getattr(getattr(self, "session", None), "allDialogs", None)
+		if allDialogs:
+			for index, dialog in enumerate(allDialogs):
+				if dialog is self:
+					del allDialogs[index]
+					break
 		del self.helpList  # Fix up circular references.
 		self.deleteGUIScreen()
 		# First disconnect all renderers from their sources. We might split this out into
@@ -165,6 +173,9 @@ class Screen(dict):
 		self.standAlone = value
 
 	def setTitle(self, title, showPath=True):
+		if isinstance(title, str) and not title.isascii():
+			# Titles may include filesystem names with undecodable bytes.
+			title = title.encode("UTF-8", errors="replace").decode("UTF-8")
 		try:  # This protects against calls to setTitle() before being fully initialized like self.session is accessed *before* being defined.
 			self.screenPath = ""
 			if self.session and len(self.session.dialog_stack) > 1:
@@ -205,7 +216,9 @@ class Screen(dict):
 				"setup": setups
 			}.get(source, screens)
 			defaultImage = images.get("default")
-			screenImage = images.get(image, defaultImage)
+			parentClassName = type(self).__base__.__name__  # Get the parent class name.
+			parentImage = images.get(parentClassName) if images is screens and parentClassName != "Screen" else None  # Check if the parent class has a pixmap or glyph.
+			screenImage = images.get(image, parentImage or defaultImage)  # Try current class name for the pixmap/glyph, if it exists in the screens list, then try the parent class, finally try the default.
 			if screenImage is not None:
 				if len(screenImage) > 1:  # Use pixmap image.
 					screenImage = resolveFilename(SCOPE_GUISKIN, screenImage)
@@ -306,6 +319,8 @@ class Screen(dict):
 					zPosition = int(value)
 		if not self.instance:
 			self.instance = eWindow(self.desktop, zPosition)
+		elif "wfNoBorder" not in [x.strip() for (key, value) in self.skinAttributes if key == "flags" for x in variables.get(value, value).split(",")]:
+			self.instance.clearFlag(eWindow.wfNoBorder)  # Reload: the new skin does not set wfNoBorder.
 		if "title" not in self.skinAttributes and self.screenTitle:
 			self.skinAttributes.append(("title", self.screenTitle))
 		else:
@@ -436,7 +451,37 @@ class ScreenSummary(Screen):
 			self.skinName.append(className)
 		self.skinName += [f"{x}_summary" for x in skinName]  # DEBUG: Old summary screens currently kept for compatibility.
 		self.skinName.append("ScreenSummary")
+		# OpenSPA [norhap] reuse SimpleSummary for titles.
+		if type(self) is ScreenSummary and "skinSummary" not in parent.__dict__:
+			from Components.MenuList import MenuList
+			from skin import findWidgets
+
+			menu = parent.get("menu")
+			if isinstance(menu, MenuList) and menu.list and all(isinstance(item, str) for item in menu.list):
+				widgets = findWidgets("MenuSummary")
+				if "entry" in widgets and "parent.menu" not in widgets:
+					self["entry"] = StaticText()
+					self.menu = menu
+					self.skinName.insert(-1, "MenuSummary")
+					self.onShow.append(self.addMenuWatcher)
+					self.onHide.append(self.removeMenuWatcher)
+			self.skinName.append("SimpleSummary")
 		self.skin = parent.__dict__.get("skinSummary", self.skin)  # If parent has a "skinSummary" defined, use that as default.
 		# skins = "', '".join(self.skinName)
 		# print(f"[Screen] DEBUG: Skin names: '{skins}'.")
 		# print(f"[Screen] DEBUG: Skin:\n{self.skin}")
+
+	# OpenSPA [norhap] reuse SimpleSummary for titles.
+	def addMenuWatcher(self):
+		if self.menuSelectionChanged not in self.menu.onSelectionChanged:
+			self.menu.onSelectionChanged.append(self.menuSelectionChanged)
+		self.menuSelectionChanged()
+
+	def removeMenuWatcher(self):
+		if self.menuSelectionChanged in self.menu.onSelectionChanged:
+			self.menu.onSelectionChanged.remove(self.menuSelectionChanged)
+
+	def menuSelectionChanged(self):
+		current = self.menu.getCurrent()
+		self["entry"].setText(current if isinstance(current, str) else "")
+	# OpenSPA [norhap] reuse SimpleSummary for titles.

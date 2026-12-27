@@ -3,7 +3,6 @@
 #include <lib/base/cfile.h>
 #include <lib/base/esettings.h>
 #include <lib/base/esimpleconfig.h>
-#include <lib/dvb/csasession.h>
 #include <unistd.h>
 
 DEFINE_REF(eRamServicePlay);
@@ -59,16 +58,6 @@ RESULT eRamServicePlay::startTimeshift() {
 
 	m_record->connectEvent(sigc::mem_fun(*this, &eRamServicePlay::recordEvent), m_con_record_event);
 
-	// StreamRelay / CSA-ALT channels need per-session descrambling.
-	if (m_csa_session && m_csa_session->isActive()) {
-		eServiceReferenceDVB dvb_ref = (eServiceReferenceDVB&)m_reference;
-		m_timeshift_csa_session = new eDVBCSASession(dvb_ref);
-		if (m_timeshift_csa_session && m_timeshift_csa_session->init()) {
-			m_timeshift_csa_session->forceActivate();
-			m_record->setDescrambler(static_cast<iServiceScrambled*>(m_timeshift_csa_session.operator->()));
-		}
-	}
-
 	// Use /tmp/ram_timeshift as the base path; write an empty .ap sentinel
 	// so tstools doesn't log ENOENT warnings.
 	m_timeshift_file = "/tmp/ram_timeshift";
@@ -79,10 +68,6 @@ RESULT eRamServicePlay::startTimeshift() {
 	const int sret = m_record->start();
 	if (sret < 0) {
 		eWarning("[eRamServicePlay] record->start() failed: %d", sret);
-		if (m_timeshift_csa_session) {
-			m_record->setDescrambler(nullptr);
-			m_timeshift_csa_session = nullptr;
-		}
 		m_ram_recorder = nullptr;
 		m_record = 0;
 		m_ram_ring.reset();
@@ -114,6 +99,15 @@ RESULT eRamServicePlay::activateTimeshift() {
 void eRamServicePlay::checkLapAndSeek() {
 	if (!m_timeshift_active)
 		return;
+
+	// Use the existing watchdog, at most once every two seconds in Verbose.
+	if (debugLvl >= lvlTrace && ++m_trace_ticks % 10 == 0 && m_ts_source && m_ram_ring) {
+		pts_t playback = -1;
+		const int result = m_decoder ? m_decoder->getPTS(m_have_video_pid ? 1 : 2, playback) : -1;
+		eTrace("[RAMTimeshift] retained=%lld..%lld playback=%lld ptsResult=%d paused=%d recovering=%d sync=%d",
+			(long long)m_ram_ring->getMinOffset(), (long long)m_ram_ring->getWriteOffset(), playback, result, m_is_paused,
+			m_stream_corruption_detected.load(), m_timeshift_sync_enabled);
+	}
 
 	// Do not move the read position while PRS is paused waiting for corruption
 	// to clear — a position jump here would break PRS recovery.
@@ -172,16 +166,13 @@ RESULT eRamServicePlay::stopTimeshift(bool swToLive) {
 		m_watchdog_timer = nullptr;
 	}
 	resetRecoveryState();
+	m_timeshift_sync_enabled = false;
 
 	if (m_record) {
 		// Stop the push thread BEFORE releasing the source to avoid a
 		// use-after-free: eFilePushThread holds a raw pointer to the source
 		// and may be mid-read.
 		m_record->stop();
-		if (m_timeshift_csa_session) {
-			m_record->setDescrambler(nullptr);
-			m_timeshift_csa_session = nullptr;
-		}
 		m_record = 0;
 	}
 
@@ -222,6 +213,23 @@ RESULT eRamServicePlay::seekRelative(int direction, pts_t to) {
 		return -1;
 	}
 	return eDVBServicePlay::seekRelative(direction, to);
+}
+
+RESULT eRamServicePlay::seekTimeshiftDelay(int milliseconds) {
+	if (milliseconds < 0 || milliseconds > 60000 || !m_timeshift_active || !m_ram_ring
+		|| m_stream_corruption_detected)
+		return -1;
+	const off_t offset = m_ram_ring->findDelayOffset((pts_t)milliseconds * 90);
+	ePtr<iDVBPVRChannel> channel;
+	if (offset < 0 || m_service_handler_timeshift.getPVRChannel(channel) || !channel)
+		return -1;
+	eDebug("[eRamServicePlay] Synchronization seek: delay=%d ms, offset=%lld", milliseconds, (long long)offset);
+	const RESULT result = channel->seekSourcePosition(offset);
+	// An explicit synchronization seek supersedes the old recovery position.
+	// Otherwise the post-gap check can wait for a timestamp we just skipped.
+	if (!result)
+		resetRecoveryState();
+	return result;
 }
 
 RESULT eRamServicePlay::saveTimeshiftFile() {

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <arpa/inet.h>
 #include <stdio.h>
 #include <sys/select.h>
 #include <unistd.h>
@@ -76,10 +77,15 @@ static const char *classic_encoder_lock_file = "/tmp/enigma2-classic-transcoding
 
 static bool isLocalStreamHost(const std::string &remotehost)
 {
-	return remotehost == "::1" ||
-		remotehost == "127.0.0.1" ||
-		remotehost.find("127.0.0.1") != std::string::npos ||
-		remotehost.find("::ffff:127.") != std::string::npos;
+	struct in_addr address4 = {};
+	if (inet_pton(AF_INET, remotehost.c_str(), &address4) == 1)
+		return (ntohl(address4.s_addr) & 0xff000000U) == 0x7f000000U;
+
+	struct in6_addr address6 = {};
+	if (inet_pton(AF_INET6, remotehost.c_str(), &address6) != 1)
+		return false;
+	return IN6_IS_ADDR_LOOPBACK(&address6) ||
+		(IN6_IS_ADDR_V4MAPPED(&address6) && address6.s6_addr[12] == 127);
 }
 
 struct eStreamServerDBus: public sigc::trackable
@@ -604,35 +610,9 @@ void eStreamClient::notifier(int what)
 	{
 		size_t pos;
 		size_t posdur;
-		/* OPENSPA [morser] Do not request authentication on localhost */
-		bool isLocalClient = false;
-		{
-			sockaddr_storage addr;
-			socklen_t addrlen = sizeof(addr);
-
-			if (getpeername(streamFd, (sockaddr*)&addr, &addrlen) == 0)
-			{
-				if (addr.ss_family == AF_INET)
-				{
-					sockaddr_in *in = (sockaddr_in*)&addr;
-					isLocalClient = (ntohl(in->sin_addr.s_addr) == INADDR_LOOPBACK);
-				}
-				else if (addr.ss_family == AF_INET6)
-				{
-					sockaddr_in6 *in6 = (sockaddr_in6*)&addr;
-					if (IN6_IS_ADDR_LOOPBACK(&in6->sin6_addr))
-						isLocalClient = true;
-					if (IN6_IS_ADDR_V4MAPPED(&in6->sin6_addr))
-					{
-						const uint8_t *b = in6->sin6_addr.s6_addr;
-						if (b[12] == 127)
-							isLocalClient = true;
-					}
-				}
-			}
-		}
-		/*********/
-		if (!isLocalClient && eSimpleConfig::getBool("config.streaming.authentication", false))
+		// Internal upstreams such as live555 connect over loopback without credentials.
+		// m_remotehost comes from the accepted socket, never from HTTP headers.
+		if (eSimpleConfig::getBool("config.streaming.authentication", false) && !isLocalStreamHost(m_remotehost))
 		{
 			bool authenticated = false;
 			if ((pos = request.find("Authorization: Basic ")) != std::string::npos)
@@ -693,11 +673,12 @@ void eStreamClient::notifier(int what)
 			if (!serviceref.empty())
 			{
 				const bool dabRequest = eServiceReference(serviceref).type == eServiceReference::idServiceDAB;
-				if (!dabRequest)
-				{
+				auto sendTransportHeader = [&]() {
+					if (dabRequest)
+						return;
 					const char *reply = "HTTP/1.0 200 OK\r\nConnection: Close\r\nContent-Type: video/mpeg\r\nServer: streamserver\r\n\r\n";
 					writeAll(streamFd, reply, strlen(reply));
-				}
+				};
 				/* DAB sends its header with the first audio frame so AAC and MP2
 				 * can advertise their actual format after asynchronous tuning. */
 				/* We don't expect any incoming data, so set a tiny buffer */
@@ -746,6 +727,7 @@ void eStreamClient::notifier(int what)
 				pos = serviceref.find('?');
 				if (pos == std::string::npos)
 				{
+					sendTransportHeader();
 					parent->startStream(serviceref, m_remotehost);
 
 					eDebug("[eStreamClient] stream ref: %s", serviceref.c_str());
@@ -772,6 +754,7 @@ void eStreamClient::notifier(int what)
 					if (posdur != std::string::npos)
 					{
 
+						sendTransportHeader();
 						parent->startStream(serviceref, m_remotehost);
 
 						if ((dabRequest && startDABStream(serviceref)) ||
@@ -851,6 +834,7 @@ void eStreamClient::notifier(int what)
 							}
 						}
 						encoderFd = -1;
+						errno = 0;
 
 						if (eEncoder::getInstance())
 						{
@@ -863,8 +847,17 @@ void eStreamClient::notifier(int what)
 										vcodec, acodec);
 						}
 
+						if (encoderFd < 0 && errno == EBUSY)
+						{
+							const char *reply = "HTTP/1.0 409 Conflict\r\nConnection: Close\r\nContent-Type: text/plain\r\n\r\nEncoder busy\r\n";
+							writeAll(streamFd, reply, strlen(reply));
+							rsn->stop();
+							parent->connectionLost(this);
+							return;
+						}
 						if (encoderFd >= 0)
 						{
+							sendTransportHeader();
 							m_serviceref = serviceref;
 							m_useencoder = true;
 							m_live555Upstream = live555Upstream;

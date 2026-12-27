@@ -8,6 +8,12 @@ Licensed under GPLv2.
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
+#ifdef HAVE_AMLOGIC_HDMI
+#include <alsa/asoundlib.h>
+#include <cerrno>
+#include <spawn.h>
+#include <sys/wait.h>
+#endif
 #include <string.h>
 #include <algorithm>
 #include <cctype>
@@ -39,10 +45,17 @@ const char *proc_hdmi_attr = "/sys/class/amhdmitx/amhdmitx0/attr";	 // NOSONAR
 #else
 const char *proc_policy169 = "/proc/stb/video/policy2";		 // NOSONAR
 const char *proc_policy43 = "/proc/stb/video/policy";		 // NOSONAR
+#ifdef HAVE_AMLOGIC_HDMI
+const char *proc_videomode = "/sys/class/display/mode";
+#else
 const char *proc_videomode = "/proc/stb/video/videomode";	 // NOSONAR
+#endif
 const char *proc_videoaspect_r = "/proc/stb/vmpeg/0/aspect"; // NOSONAR
 const char *proc_videoaspect_w = "/proc/stb/video/aspect";	 // NOSONAR
 const char *proc_osd_alpha = "/proc/stb/video/alpha";	 // NOSONAR
+#endif
+#if defined(DREAMNEXTGEN) || defined(HAVE_AMLOGIC_HDMI)
+const char *proc_hdmi_phy = "/sys/class/amhdmitx/amhdmitx0/phy";	 // NOSONAR
 #endif
 const char *proc_videomode_50 = "/proc/stb/video/videomode_50hz"; // NOSONAR
 const char *proc_videomode_60 = "/proc/stb/video/videomode_60hz"; // NOSONAR
@@ -61,7 +74,7 @@ std::string eAVControl::normalizeVideoMode(const std::string &mode) const
 	result.erase(std::remove(result.begin(), result.end(), '\n'), result.end());
 	result.erase(std::remove(result.begin(), result.end(), '\r'), result.end());
 
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN) || defined(HAVE_AMLOGIC_HDMI)
 	if (result.length() > 2 && result.compare(result.length() - 2, 2, "hz") == 0)
 		result.erase(result.length() - 2);
 
@@ -91,7 +104,7 @@ std::string eAVControl::normalizeVideoMode(const std::string &mode) const
 /// @return driver video mode
 std::string eAVControl::getDriverVideoMode(const std::string &mode) const
 {
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN) || defined(HAVE_AMLOGIC_HDMI)
 	if (mode.empty() || mode == "PAL" || mode == "NTSC" || mode == "pal" || mode == "pal60" || mode == "ntsc" || mode.find("hz") != std::string::npos)
 		return mode;
 	if (mode == "480i")
@@ -121,7 +134,7 @@ std::string eAVControl::getDriverVideoMode(const std::string &mode) const
 /// @return video axis
 std::string eAVControl::getVideoAxis(const std::string &mode) const
 {
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN) || defined(HAVE_AMLOGIC_HDMI)
 	std::string value = normalizeVideoMode(mode);
 	if (value.find("480") == 0)
 		return "0 0 719 479";
@@ -143,7 +156,7 @@ std::string eAVControl::getVideoAxis(const std::string &mode) const
 /// @return true if video axis handling is available
 bool eAVControl::hasVideoAxis() const
 {
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN) || defined(HAVE_AMLOGIC_HDMI)
 	return true;
 #else
 	return false;
@@ -167,12 +180,23 @@ eAVControl::eAVControl()
 	m_b_has_proc_videomode_24 = true;
 	m_b_has_proc_osd_alpha = true;
 #else
+#ifdef HAVE_AMLOGIC_HDMI
+	// Availability for a particular resolution is filtered by EDID in AVSwitch.
+	m_b_has_proc_videomode_24 = true;
+#else
 	m_b_has_proc_videomode_24 = (access(proc_videomode_24, W_OK) == 0);
+#endif
 	m_b_has_proc_osd_alpha = (access(proc_osd_alpha, W_OK) == 0);
 #endif
 
 	m_videomode_choices = readAvailableModes();
 	m_encoder_active = false;
+#ifdef HAVE_AMLOGIC_HDMI
+	// Enigma2 can restart while the transmitter is still in standby.
+	int phyEnabled;
+	if (CFile::parseInt(&phyEnabled, proc_hdmi_phy) == 0)
+		m_hdmi_phy_off = !phyEnabled;
+#endif
 
 	eModelInformation &modelinformation = eModelInformation::getInstance();
 	m_b_has_scartswitch = modelinformation.getValue("scart") == "True";
@@ -205,7 +229,85 @@ eAVControl::eAVControl()
 			CONNECT(m_fp_notifier->activated, eAVControl::fp_event);
 		}
 	}
+
+#ifdef DREAMNEXTGEN
+	/* the video driver wakes a poll when the size or aspect of the video changes */
+	m_videoPollFd = open("/dev/amvideo_poll", O_RDONLY | O_CLOEXEC);
+	if (m_videoPollFd < 0)
+		eDebug("[%s] failed to open /dev/amvideo_poll: %m", __MODULE__);
+	else
+	{
+		m_videoPollNotifier = eSocketNotifier::create(eApp, m_videoPollFd, eSocketNotifier::Read);
+		CONNECT(m_videoPollNotifier->activated, eAVControl::videoChanged);
+	}
+	/* the change may come before the frame is shown, look again then */
+	m_frameAspectTimer = eTimer::create(eApp);
+	CONNECT(m_frameAspectTimer->timeout, eAVControl::checkFrameAspect);
+#endif
 }
+
+#ifdef DREAMNEXTGEN
+void eAVControl::videoChanged(int)
+{
+	checkFrameAspect();
+	m_frameAspectTimer->start(200, true);
+}
+
+void eAVControl::checkFrameAspect()
+{
+	std::string frameAspect = CFile::read("/sys/class/video/frame_aspect_ratio");
+	frameAspect.erase(frameAspect.find_last_not_of(" \n") + 1);
+	/* NA while no video is shown: keep the mode until the next frame */
+	if (frameAspect.empty() || frameAspect == "NA" || frameAspect == m_frameAspect)
+		return;
+	m_frameAspect = frameAspect;
+	updateScreenMode();
+}
+
+/*
+ * The driver has one screen mode for all video. Modes 6 to 9 fit video on a
+ * 4:3 screen, 10 to 13 on a 16:9 screen. Pick the policy for the aspect of
+ * the shown frame, in the modes of the screen.
+ */
+void eAVControl::updateScreenMode(int flags) const
+{
+	bool video43 = m_frameAspect == "0xc0";
+	std::string videoMode = CFile::read(proc_videomode, __MODULE__, flags);
+	bool screen43 = m_screenAspect == "4:3" && (videoMode.compare(0, 3, "480") == 0 || videoMode.compare(0, 3, "576") == 0);
+	int mode = video43 ? m_policy43 : m_policy169;
+
+	if (video43 && !screen43)
+	{
+		switch (mode)
+		{
+		case 2: // pillarbox
+		case 7: // letterbox
+			mode = 11;
+			break;
+		case 6: // ignore
+			mode = 10;
+			break;
+		case 8: // pan & scan
+			mode = 12;
+			break;
+		case 9: // combined
+			mode = 13;
+			break;
+		default:
+			break;
+		}
+	}
+	else if (!video43 && screen43 && mode >= 10 && mode <= 13)
+		mode -= 4;
+
+	if (mode != m_screenMode)
+	{
+		m_screenMode = mode;
+		CFile::writeInt(proc_policy169, mode, __MODULE__, flags);
+		eDebug("[%s] screen mode %d for frame aspect %s", __MODULE__, mode, m_frameAspect.c_str());
+	}
+}
+#endif
 
 #ifndef FP_IOCTL_GET_EVENT
 #define FP_IOCTL_GET_EVENT 20
@@ -273,6 +375,11 @@ eAVControl::~eAVControl()
 	m_instance = nullptr;
 	if (m_fp_fd >= 0)
 		close(m_fp_fd);
+#ifdef DREAMNEXTGEN
+	m_videoPollNotifier = nullptr;
+	if (m_videoPollFd >= 0)
+		close(m_videoPollFd);
+#endif
 }
 
 /// @brief Get video aspect
@@ -427,9 +534,20 @@ std::string eAVControl::getVideoMode(const std::string &defaultVal, int flags) c
 /// @param flags bit ( 1 = DEBUG , 2 = SUPPRESS_NOT_EXISTS , 4 = SUPPRESS_READWRITE_ERROR)
 void eAVControl::setVideoMode(const std::string &newMode, int flags) const
 {
+	applyVideoMode(newMode, flags, false);
+}
+
+void eAVControl::setMatchedVideoMode(const std::string &mode, bool fractional) const
+{
+	if (normalizeVideoMode(mode) != getVideoMode("") || fractional != m_fractional_refresh)
+		applyVideoMode(mode, FLAGS_DEBUG, fractional);
+}
+
+void eAVControl::applyVideoMode(const std::string &newMode, int flags, bool fractional) const
+{
 	std::string driverMode = getDriverVideoMode(newMode);
-#ifdef DREAMNEXTGEN
-	if (!m_encoder_active && !m_standby_video_mode.empty())
+#if defined(DREAMNEXTGEN) || defined(HAVE_AMLOGIC_HDMI)
+	if (!m_encoder_active && m_hdmi_phy_off)
 	{
 		if (flags & FLAGS_DEBUG)
 			eDebug("[%s] %s: ignoring '%s' while HDMI output is disabled", __MODULE__, "setVideoMode", driverMode.c_str());
@@ -439,7 +557,28 @@ void eAVControl::setVideoMode(const std::string &newMode, int flags) const
 #ifdef DREAMNEXTGEN
 	writeHDMIColorFormat(driverMode, flags);
 #endif
-#ifdef VIDEO_MODE_50
+#ifdef HAVE_AMLOGIC_HDMI
+	char program[] = "/usr/sbin/gtx-hdmimode";
+	char *args[] = {program, const_cast<char *>(driverMode.c_str()),
+		const_cast<char *>(m_hdmi_colorspace.c_str()), const_cast<char *>(m_hdmi_colordepth.c_str()),
+		const_cast<char *>(fractional ? "1" : "0"), nullptr};
+	pid_t child;
+	int status = 0;
+	int result = posix_spawn(&child, program, nullptr, nullptr, args, environ);
+	if (!result)
+	{
+		pid_t waited;
+		do
+			waited = waitpid(child, &status, 0);
+		while (waited < 0 && errno == EINTR);
+		if (waited < 0 || !WIFEXITED(status) || WEXITSTATUS(status))
+			result = -1;
+	}
+	if (result)
+		eDebug("[%s] HDMI mode %s failed", __MODULE__, driverMode.c_str());
+	else
+		m_fractional_refresh = fractional;
+#elif defined(VIDEO_MODE_50)
 	// gigablue driver bug
 	CFile::writeStr(proc_videomode_50, driverMode, __MODULE__, flags);
 	CFile::writeStr(proc_videomode_60, driverMode, __MODULE__, flags);
@@ -487,7 +626,11 @@ void eAVControl::writeHDMIColorFormat(const std::string &driverMode, int flags) 
 /// @param flags bit ( 1 = DEBUG , 2 = SUPPRESS_NOT_EXISTS , 4 = SUPPRESS_READWRITE_ERROR)
 void eAVControl::applyHDMIColorFormat(int flags) const
 {
-#ifdef DREAMNEXTGEN
+#ifdef HAVE_AMLOGIC_HDMI
+	std::string mode = getVideoMode("");
+	if (!mode.empty() && mode != "null")
+		applyVideoMode(mode, flags, m_fractional_refresh);
+#elif defined(DREAMNEXTGEN)
 	if (!m_encoder_active)
 		return;
 	std::string driverMode = CFile::read(proc_videomode, __MODULE__, flags);
@@ -498,6 +641,15 @@ void eAVControl::applyHDMIColorFormat(int flags) const
 	// The driver applies a new format only with the next mode write.
 	CFile::writeStr(proc_videomode, driverMode, __MODULE__, flags);
 #endif
+}
+
+void eAVControl::setHDMIColorspace(const std::string &colorspace, int flags)
+{
+	if (colorspace != m_hdmi_colorspace)
+	{
+		m_hdmi_colorspace = colorspace;
+		applyHDMIColorFormat(flags);
+	}
 }
 
 /// @brief Set the HDMI colour depth
@@ -518,7 +670,7 @@ void eAVControl::setHDMIColordepth(const std::string &colordepth, int flags)
 /// @param flags
 void eAVControl::setVideoModeMulti(const std::string &mode50, const std::string &mode60, const std::string &mode24, int flags) const
 {
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN) || defined(HAVE_AMLOGIC_HDMI)
 	setVideoMode(!mode50.empty() ? mode50 : (!mode60.empty() ? mode60 : mode24), flags);
 #else
 	std::string effectiveMode50 = !mode50.empty() ? mode50 : (!mode60.empty() ? mode60 : mode24);
@@ -607,7 +759,7 @@ void eAVControl::disableHDMIIn(int flags) const
 std::string eAVControl::getPreferredModes(int flags) const
 {
 
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN) || defined(HAVE_AMLOGIC_HDMI)
 	const char *fileName = "/sys/class/amhdmitx/amhdmitx0/disp_cap";
 #else
 	const char *fileName = "/proc/stb/video/videomode_edid";
@@ -625,7 +777,7 @@ std::string eAVControl::getPreferredModes(int flags) const
 		}
 	}
 
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN) || defined(HAVE_AMLOGIC_HDMI)
 	result = std::regex_replace(result, std::regex("\\*"), "");
 	result = std::regex_replace(result, std::regex("\n+"), " ");
 	result = std::regex_replace(result, std::regex("hz"), "");
@@ -659,7 +811,7 @@ std::string eAVControl::getPreferredModes(int flags) const
 std::string eAVControl::readAvailableModes(int flags) const
 {
 
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN) || defined(HAVE_AMLOGIC_HDMI)
 	return std::string("480i 576i 480p 576p 720p 720p50 1080i 1080i50 1080p 1080p24 1080p25 1080p30 1080p50 2160p24 2160p25 2160p30 2160p50 2160p smpte24 smpte25 smpte30 smpte50 smpte60");
 #elif USE_VIDEO_MODE_HD
 	return std::string("pal ntsc 720p 720p25 720p30 720p50 1080i 1080i50 1080p25 1080p30 1080p50 1080p 576i 576p 480i 480p");
@@ -703,6 +855,7 @@ void eAVControl::setAspectRatio(int ratio, int flags) const
 	}
 
 	CFile::writeInt(proc_videoaspect_w, ratio, __MODULE__, flags);
+	m_screenMode = ratio;
 	if (flags & FLAGS_DEBUG)
 		eDebug("[%s] %s: %d", __MODULE__, "setAspectRatio", ratio);
 
@@ -765,17 +918,8 @@ void eAVControl::setAspect(const std::string &newFormat, int flags) const
 {
 
 #ifdef DREAMNEXTGEN
-
-	std::string newMode = "0";
-
-	if (newFormat == "16:9")
-		newMode = "7";
-	else if (newFormat == "4:3")
-		newMode = "2";
-	else if (newFormat == "16:10")
-		newMode = "9";
-
-	CFile::writeStr(proc_videoaspect_w, newMode, __MODULE__, flags);
+	m_screenAspect = newFormat;
+	updateScreenMode(flags);
 #else
 	CFile::writeStr(proc_videoaspect_w, newFormat, __MODULE__, flags);
 #endif
@@ -790,30 +934,26 @@ void eAVControl::setAspect(const std::string &newFormat, int flags) const
 void eAVControl::setInput(const std::string &newMode, int flags)
 {
 
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN) || defined(HAVE_AMLOGIC_HDMI)
 	m_encoder_active = newMode == "encoder";
+	// Switch off only the HDMI transmitter. The video output keeps its vsync,
+	// a decoder running in standby (e.g. EPG refresh) would stall without it.
 	if (newMode == "off")
 	{
-		std::string currentMode = CFile::read(proc_videomode, __MODULE__, flags);
-		currentMode.erase(std::remove(currentMode.begin(), currentMode.end(), '\n'), currentMode.end());
-		currentMode.erase(std::remove(currentMode.begin(), currentMode.end(), '\r'), currentMode.end());
-		if (!currentMode.empty() && currentMode != "null")
+		if (!m_hdmi_phy_off && CFile::write(proc_hdmi_phy, "0", __MODULE__, flags) >= 0)
 		{
-			if (CFile::write(proc_videomode, "null", __MODULE__, flags) >= 0)
-			{
-				m_standby_video_mode = currentMode;
-				if (flags & FLAGS_DEBUG)
-					eDebug("[%s] %s: HDMI output disabled, saved mode '%s'", __MODULE__, "setInput", m_standby_video_mode.c_str());
-			}
+			m_hdmi_phy_off = true;
+			if (flags & FLAGS_DEBUG)
+				eDebug("[%s] %s: HDMI output disabled", __MODULE__, "setInput");
 		}
 	}
-	else if (m_encoder_active && !m_standby_video_mode.empty())
+	else if (m_encoder_active && m_hdmi_phy_off)
 	{
-		if (CFile::write(proc_videomode, m_standby_video_mode.c_str(), __MODULE__, flags) >= 0)
+		if (CFile::write(proc_hdmi_phy, "1", __MODULE__, flags) >= 0)
 		{
+			m_hdmi_phy_off = false;
 			if (flags & FLAGS_DEBUG)
-				eDebug("[%s] %s: HDMI output enabled, restored mode '%s'", __MODULE__, "setInput", m_standby_video_mode.c_str());
-			m_standby_video_mode.clear();
+				eDebug("[%s] %s: HDMI output enabled", __MODULE__, "setInput");
 		}
 	}
 	if (flags & FLAGS_DEBUG)
@@ -901,8 +1041,12 @@ void eAVControl::setWSS(int val, int flags) const
 /// @param flags bit ( 1 = DEBUG , 2 = SUPPRESS_NOT_EXISTS , 4 = SUPPRESS_READWRITE_ERROR)
 void eAVControl::setPolicy43(const std::string &newPolicy, int flags) const
 {
-
+#ifdef DREAMNEXTGEN
+	m_policy43 = static_cast<int>(std::strtol(newPolicy.c_str(), nullptr, 10));
+	updateScreenMode(flags);
+#else
 	CFile::writeStr(proc_policy43, newPolicy, __MODULE__, flags);
+#endif
 
 	if (flags & FLAGS_DEBUG)
 		eDebug("[%s] %s: %s", __MODULE__, "setPolicy43", newPolicy.c_str());
@@ -913,8 +1057,12 @@ void eAVControl::setPolicy43(const std::string &newPolicy, int flags) const
 /// @param flags bit ( 1 = DEBUG , 2 = SUPPRESS_NOT_EXISTS , 4 = SUPPRESS_READWRITE_ERROR)
 void eAVControl::setPolicy169(const std::string &newPolicy, int flags) const
 {
-
+#ifdef DREAMNEXTGEN
+	m_policy169 = static_cast<int>(std::strtol(newPolicy.c_str(), nullptr, 10));
+	updateScreenMode(flags);
+#else
 	CFile::writeStr(proc_policy169, newPolicy, __MODULE__, flags);
+#endif
 
 	if (flags & FLAGS_DEBUG)
 		eDebug("[%s] %s: %s", __MODULE__, "setPolicy169", newPolicy.c_str());
@@ -937,6 +1085,28 @@ void eAVControl::setVideoSize(int top, int left, int width, int height, int flag
 
 	if (flags & FLAGS_DEBUG)
 		eDebug("[%s] %s: T:%d L:%d W:%d H:%d", __MODULE__, "setVideoSize", top, left, width, height);
+}
+
+void eAVControl::setHdmiAudioEnabled(bool enabled) const
+{
+#ifdef HAVE_AMLOGIC_HDMI
+	snd_ctl_t *control;
+	int error = snd_ctl_open(&control, "hw:0", 0);
+	if (error >= 0)
+	{
+		snd_ctl_elem_value_t *value;
+		snd_ctl_elem_value_alloca(&value);
+		snd_ctl_elem_value_set_interface(value, SND_CTL_ELEM_IFACE_MIXER);
+		snd_ctl_elem_value_set_name(value, "Audio hdmi-out mute");
+		snd_ctl_elem_value_set_boolean(value, 0, !enabled);
+		error = snd_ctl_elem_write(control, value);
+		snd_ctl_close(control);
+	}
+	if (error < 0)
+		eDebug("[eAVControl] HDMI audio output: %s", snd_strerror(error));
+#else
+	(void)enabled;
+#endif
 }
 
 void eAVControl::setOSDAlpha(int alpha, int flags) const
@@ -1098,7 +1268,7 @@ std::string eAVControl::getEDIDPath() const
 {
 	struct stat buffer = {};
 
-#ifdef DREAMNEXTGEN
+#if defined(DREAMNEXTGEN) || defined(HAVE_AMLOGIC_HDMI)
 	const std::string proc = "/sys/class/amhdmitx/amhdmitx0/rawedid";
 #else
 	const std::string proc = "/proc/stb/hdmi/raw_edid";

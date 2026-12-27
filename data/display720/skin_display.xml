@@ -339,7 +339,7 @@
 
 <!-- ExtensionsList -->
 	<screen name="ExtensionsListSummary" position="0,0" size="720,576">
-		<widget source="parent.Title" render="Label" position="10,20" size="670,376" font="FdLcD;70" halign="center" valign="center" />
+		<widget source="value" render="Label" position="10,20" size="670,376" font="FdLcD;70" halign="center" valign="center" />
 		<panel name="SummaryClockPanel" />
 	</screen> 
 

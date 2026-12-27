@@ -22,6 +22,7 @@
 		<item level="1" text="AAC downmix" description="Select whether multichannel audio tracks should be downmixed to stereo." requires="CanDownmixAAC" indent="1">config.av.downmix_aac</item>
 		<item level="1" text="AAC plus downmix" description="Select whether multichannel audio tracks should be downmixed to stereo." requires="CanDownmixAACPlus" indent="1">config.av.downmix_aacplus</item>
 		<item level="1" text="AAC transcoding" description="Select whether AAC audio tracks should be transcoded." requires="CanAACTranscode" indent="1">config.av.transcodeaac</item>
+		<item level="1" text="HDMI audio output" description="Switch off HDMI sound when listening through an optical receiver." requires="CanSwitchHdmiAudio" indent="1">config.av.hdmiAudioEnabled</item>
 		<item level="1" text="Audio Source" description="Select whether multichannel audio tracks should be converted to PCM or SPDIF." requires="Canaudiosource" indent="1">config.av.audio_source</item>
 		<item level="1" text="Audio Synchronization" />
 		<item level="1" text="General AC3 delay" description="This option selects the general audio delay of Dolby Digital sound tracks." indent="1">config.av.generalAC3delay</item>
@@ -94,7 +95,7 @@
 		<item level="2" text="Load unlinked user bouquets" description="Select 'Yes' to enable the loading of unlinked user bouquets. That is, user bouquets that are not included in the bouquets.tv or bouquets.radio files will be loaded. This allows you to, for example, create bouquets that do not conflict with, or get replaced by, bouquets that came from settings packages." indent="1">config.misc.load_unlinked_userbouquets</item>
 		<item level="1" text="Hide number markers" description="When enabled, number markers will be hidden." indent="1">config.usage.hide_number_markers</item>
 		<item level="1" text="Enable panic button" description="When enabled, pressing '0' will zap you to the selected panic channel and delete your zap-history." indent="1">config.usage.panicbutton</item>
-		<item level="1" text="Panic channel" description="Press OK to select the panic channel. The selected service is retained when channels or bouquets are reordered." indent="2">config.usage.panicsref</item>
+		<item level="1" text="Panic channel" description="Press OK to select the panic channel. The selected service is retained when channels or bouquets are reordered." indent="2" conditional="config.usage.panicbutton.value">config.usage.panicsref</item>
 		<item level="2" text="Show picons in quickzap" description="Configure if service picons will be shown in quickzap." indent="1">config.usage.numzappicon</item>
 		<item level="1" text="Jump first press in channel selection" description="This option allows you to choose what the first button press jumps to in channel list screen, (so pressing '2' jumps to 'A' or '2' first), when 'Quick Actions' preset actions are performed." indent="1">config.usage.show_channel_jump_in_servicelist</item>
 		<item level="0" text="Service List Appearance" />
@@ -161,6 +162,42 @@
 		<item level="0" text="DVB CI Delay" description="Set DVB CI delay." requires="CommonInterfaceCIDelay">config.cimisc.dvbCiDelay</item>
 		<item level="0" text="CI Boot Delay" description="Set CI Boot delay.">config.cimisc.bootDelay</item>
 	</setup>
+	<setup key="DateTime" title="Date and Time Settings" showOpenWebif="yes">
+		<item level="0" text="Time zone area" description="Select your time zone area or region.">config.timezone.area</item>
+		<item level="0" text="Time zone" description="Select the time zone within the area or region.">config.timezone.val</item>
+		<item level="0" text="Sync time using" description="Synchronize system time using transponder or Internet.">config.misc.SyncTimeUsing</item>
+		<if conditional="config.misc.SyncTimeUsing.value == '1'">
+			<item level="0" text="NTP server" description="Configure your NTP server.">config.misc.NTPserver</item>
+			<item level="0" text="Sync NTP every" description="Setup network time synchronization interval.">config.misc.useNTPminutes</item>
+		</if>
+		<if requires="config.usage.date.enabled">
+			<item level="0" text="Date Format" />
+			<item level="0" text="Date style" description="Select the style for displaying dates." indent="1">config.usage.date.layout</item>
+			<item level="0" text="Day display style" description="Select the display style for day of the week. The screen display will be based on your choice but can be influenced by the skin." indent="1">config.usage.date.dayFormat</item>
+			<item level="0" text="Day separator" description="Select the separator between the day and the date elements." indent="1" conditional="config.usage.date.dayFormat.value">config.usage.date.daySeparator</item>
+			<if conditional="config.usage.date.layout.value == '%A+%d=%m#%Y'">
+				<item level="0" text="Date display style" description="Select the display style for dates. The screen display will be based on your choices but can be influenced by the skin." indent="1">config.usage.date.dateFormat</item>
+			<else />
+				<item level="0" text="Month display style" description="Select the display style for months. The screen display will be based on your choices but can be influenced by the skin." indent="1">config.usage.date.monthFormat</item>
+			</if>
+			<item level="0" text="First separator" description="Select the separator between the first two date elements." indent="1">config.usage.date.firstSeparator</item>
+			<if conditional="config.usage.date.layout.value == '%A+%d=%m#%Y'">
+				<item level="0" text="Month display style" description="Select the display style for months. The screen display will be based on your choices but can be influenced by the skin." indent="1">config.usage.date.monthFormat</item>
+			<else />
+				<item level="0" text="Date display style" description="Select the display style for dates. The screen display will be based on your choices but can be influenced by the skin." indent="1">config.usage.date.dateFormat</item>
+			</if>
+			<item level="0" text="Second separator" description="Select the separator between the second two date elements." indent="1">config.usage.date.secondSeparator</item>
+			<item level="0" text="Suffix character" description="Select the suffix character to be appended to the date string. This is used for some locales." indent="1">config.usage.date.suffix</item>
+			<item level="0" text="Time separator" description="Select the separator between the date and the time elements." indent="1">config.usage.date.timeSeparator</item>
+		</if>
+		<if requires="config.usage.time.enabled">
+			<item level="0" text="Time Format" />
+			<item level="0" text="Hour display style" description="Select the display style for hours/times." indent="1">config.usage.time.hourFormat</item>
+			<item level="0" text="Meridiem (AM/PM) display" description="Select the AM/PM indication for a 12 hour clock. This is ignored for a 24 hour clock." indent="1" requires="config.usage.time.meridiemActive">config.usage.time.meridiemFormat</item>
+			<item level="0" text="Display seconds" description="When enabled, seconds will be shown in time displays. The seconds display will be based on your selection but will be influenced by code and space requirements and the skin." indent="1">config.usage.time.secondsFormat</item>
+			<item level="0" text="Time separator" description="Select the separator between the time elements." indent="1">config.usage.time.separator</item>
+		</if>
+	</setup>
 	<setup key="Display" title="Display Settings" showOpenWebif="yes">
 		<item level="0" text="Brightness And Contrast" />
 		<item level="0" text="Clone TV screen to LCD" description="Shows live TV or informations on LCD." requires="FBLCDDisplay" indent="1">config.lcd.fblcddisplay</item>
@@ -174,6 +211,7 @@
 		<item level="0" text="LED Standby" description="LED brightness during Standby." indent="1">config.lcd.ledbrightnessstandby</item>
 		<item level="0" text="LED Deep Standby" description="LED brightness during Deep Standby." indent="1">config.lcd.ledbrightnessdeepstandby</item>
 		<item level="0" text="Turn on the power LED" description="Power LED can be turned on or off here." requires="PowerLed" indent="1">config.usage.lcd_powerled</item>
+		<item level="0" text="Blink the power LED while recording" description="Enable blinking of the power LED during recordings." requires="PowerLedRecordingBlink" indent="1">config.usage.powerLEDRecordingBlink</item>
 		<item level="0" text="Turn on the control LED" description="Control LED can be turned on or off here." requires="PowerLed2" indent="1">config.usage.lcd_powerled2</item>
 		<item level="0" text="Power LED State in Standby" description="Power LED state during Standby." requires="StandbyPowerLed" indent="1">config.usage.lcd_standbypowerled</item>
 		<item level="0" text="Power LED State in Deep Standby" description="Power LED state during Deep Standby." requires="SuspendPowerLed" indent="1">config.usage.lcd_deepstandbypowerled</item>
@@ -202,6 +240,7 @@
 			<item level="1" text="Set Framerate for MiniTV" description="Lower Framerate saves CPU Time." indent="1">config.lcd.fpsminitv</item>
 		</if>
 		<item level="0" text="Recording And Status Indicators" />
+		<item level="0" text="Blink the display while recording" description="Blink the entire front panel display during recordings. This does not affect the REC symbol or the clock separator." requires="DisplayRecordingBlink" indent="1">config.lcd.blinkDuringRecording</item>
 		<if requires="LCDSKIN">
 			<item level="1" text="REC Symbol in use" description="Enable blinking rec symbol on the LCD Display." indent="1">config.usage.blinking_rec_symbol_during_recording</item>
 			<item level="1" text="REC Symbol in Standby" description="Enable blinking rec symbol on the LCD Display in Standby." indent="1">config.usage.blinking_display_clock_during_recording</item>
@@ -213,16 +252,15 @@
 			<item level="1" text="Show transponder remaining/elapsed as" description="This option allows you to choose how to display the remaining/elapsed time for live TV." indent="1">config.usage.swap_time_display_on_vfd</item>
 			<item level="1" text="Show Media playback remaining/elapsed as" description="This option allows you to choose how to display the remaining/elapsed time for media playback." indent="1">config.usage.swap_media_time_display_on_vfd</item>
 			<item level="0" text="Show time elapsed as positive" description="This option allows you to choose how to display elapsed time, as + or -." indent="1">config.usage.elapsed_time_positive_vfd</item>
-			<item level="0" text="Power On Display" description="This option allows you to Power Off the display." indent="1">config.lcd.power</item>
+		</if>
+		<item level="0" text="Power On Display" description="This option allows you to Power Off the display." conditional="BoxInfo.getItem('ConfigDisplay') or BoxInfo.getItem('machinebuild') in ('gtcombo', 'gtxcombo')" indent="1">config.lcd.power</item>
+		<if requires="ConfigDisplay">
 			<item level="0" text="Show HDMI-Output Res" description="Show HDMI Output Resolution." indent="1">config.lcd.showoutputresolution</item>
 			<item level="0" text="Show HDD progress" description="Disable the HDD Process on VFD." indent="1">config.lcd.hdd</item>
 			<item level="1" text="Software Display Scrolling" />
 			<item level="1" text="Scrolling speed (software renderer)" description="Set the scrolling speed of text on the front display, this is used by software renderer in some skins." indent="1">config.lcd.scrollSpeed</item>
 			<item level="1" text="Scrolling delay (software renderer)" description="Set the delay time between repeated loops, this is used by software renderer in some skins." indent="1">config.lcd.scrollDelay</item>
 		</if>
-		<item level="0" text="Date And Time" />
-		<item level="0" text="Date style" description="Choose the front panel display formatting style for dates. 'D'/'DD' is the date and 'M'/'MM' is the month in digits. ('DD' and 'MM' have leading zeros for single digit values.) The screen display will be based on your choice but can be influenced by the skin." requires="config.usage.date.enabled_display" indent="1">config.usage.date.display</item>
-		<item level="0" text="Time style" description="Choose the front panel display formatting style for times. 'H'/'HH' is the hour for a 24 hour clock, 'h'/'hh' is the hour for a 12 hour clock, 'mm' is the minutes. ('HH' and 'hh' have leading zeros for single digit values.) The front panel display will be based on your choice but can be influenced any applicable skin." requires="config.usage.time.enabled_display" indent="1">config.usage.time.display</item>
 	</setup>
 	<setup key="DNS" title="DNS Settings">
 		<item level="0" text="Hostname" description="Enter the network hostname to be used to identify this receiver.">self.hostname</item>
@@ -570,49 +608,49 @@
 		<item level="0" text="Locale list sort order" description="Sort order for the language list.">config.locales.localesSortBy</item>
 	</setup>
 	<setup key="Logs" title="Logs Settings" level="2" showOpenWebif="yes">
+		<item level="2" text="Debug Log Files" />
+		<item level="2" text="Log file location" description="Choose the location for crash and debug log files." restart="gui" indent="1">config.crash.debug_path</item>
+		<item level="2" text="Log file size limit" description="Select the maximum size of any single log file. Larger files are trimmed regularly by removing the oldest entries." indent="1">config.crash.debugloglimit</item>
+		<item level="2" text="Log file quota" description="When the sum of the log file sizes exceeds the selected quota the oldest log files will be deleted until the quota limit is restored." indent="1">config.crash.sizeloglimit</item>
+		<item level="2" text="Log file retention" description="Log files older than the retention period will be deleted." indent="1">config.crash.daysloglimit</item>
+		<item level="2" text="Enable debug log" description="When enabled, log files will be created. Log files contain detailed information documenting most of the system actions and functions. These logs can assist the developers to find and fix issues in the system." restart="gui" indent="1">config.crash.debugLevel</item>
+		<item level="2" text="Debug log time format" description="Set the time prefix for each line in the log file. The 'Boot time' is the number of seconds since your %s %s was last booted." restart="gui" indent="1">config.crash.debugTimeFormat</item>
+		<!-- <if conditional="config.crash.debugLevel.value"> -->
+		<item level="2" text="Include action map data" description="When enabled, action map data will be added to the debug log file." indent="1">config.crash.debugActionMaps</item>
+		<item level="2" text="Include bouquet DB data" description="When enabled, bouquet database information will be added to the debug log file." restart="gui" indent="1">config.crash.debugDVBDB</item>
+		<item level="2" text="Include DAB+ data" description="When enabled, detailed DAB+ receiver, packet, MOT and SPI information will be added to the debug log file." restart="gui" indent="1">config.crash.debugDAB</item>
+		<item level="2" text="Include DVB details" description="When enabled, extra DVB details will be added to the debug log file." restart="gui" indent="1">config.crash.debugDVB</item>
+		<item level="2" text="Include DVB scan data" description="When enabled, extra DVB scan data will be added to the debug log file." restart="gui" indent="1">config.crash.debugDVBScan</item>
+		<item level="2" text="Include DVB timesync data" description="When enabled, extra DVB time sync data will be added to the debug log file." restart="gui" indent="1">config.crash.debugDVBTime</item>
+		<item level="2" text="Include EPG data" description="When enabled, extra EPG data will be added to the debug log file." indent="1">config.crash.debugEPG</item>
+		<item level="2" text="Include international data" description="When enabled, international language and country information detected during system boot will be added to the debug log file." restart="gui" indent="1">config.crash.debugInternational</item>
+		<item level="2" text="Include keyboard key map data" description="When enabled, available keyboard key map file details will be added to the debug log file." indent="1">config.crash.debugKeyboards</item>
+		<item level="2" text="Include MultiBoot data" description="When enabled, MultiBoot information detected during system boot will be added to the debug log file." restart="gui" indent="1">config.crash.debugMultiBoot</item>
+		<item level="2" text="Include network data" description="When enabled, network information will be added to the debug log file." restart="gui" indent="1">config.crash.debugNetwork</item>
+		<item level="2" text="Include opkg output data" description="When enabled, opkg package manager output data will be added to the debug log file." indent="1">config.crash.debugOpkg</item>
+		<item level="2" text="Include remote control data" description="When enabled, remote control definition and mapping data will be added to the debug log file." indent="1">config.crash.debugRemoteControls</item>
+		<item level="2" text="Include screen load data" description="When enabled, screen names and resolution data will be added to the debug log file." indent="1">config.crash.debugScreens</item>
+		<item level="2" text="Include SEC/DiSEqC data" description="When enabled, SEC/DiSEqC debug data will be added to the debug log file." indent="1">config.crash.debugSec</item>
+		<item level="2" text="Include seek data" description="When enabled, seek/time shift debugging data will be added to the debug log file." restart="gui" indent="1">config.crash.debugSeek</item>
+		<item level="2" text="Include storage device data" description="When enabled, storage device information detected during system boot and hot plug events will be added to the debug log file." indent="1">config.crash.debugStorage</item>
+		<item level="2" text="Include teletext details" description="When enabled, extra teletext details will be added to the debug log file." restart="gui" indent="1">config.crash.debugTeletext</item>
+		<item level="2" text="Include text encoding data" description="When enabled, text encoding information will be added to the debug log file." restart="gui" indent="1">config.crash.debugTextEncoding</item>
+		<item level="2" text="Include timer data" description="When enabled, timer debugging data will be added to the debug log file." restart="gui" indent="1">config.crash.debugTimers</item>
+		<!-- </if> -->
+		<item level="2" text="Show Log Manager in Extensions" description="When enabled, show the Log Manager option in the Extensions screen." indent="1">config.logmanager.showinextensions</item>
 		<item level="2" text="Crash Handling" />
-		<item level="2" text="Logs location" description="Choose the location for crash and debug logs." indent="1">config.crash.debug_path</item>
-		<item level="2" text="Handle Python crashes" description="Try to prevent reboots for software errors and maintain of the availability for the receiver." indent="1">config.crash.bsodpython</item>
-		<item level="2" text="Show crash info on screen and write crash log for x times" description="If 'never', will write crash log despite that for the first crash." requires="config.crash.bsodpython" indent="1">config.crash.bsodhide</item>
-		<item level="2" text="Restart GUI after x crashes" description="If 'never', will force restart despite that after 100 crashes." requires="config.crash.bsodpython" indent="1">config.crash.bsodmax</item>
-		<item level="2" text="Debug Log Content" />
-		<item level="2" text="Enable debug log *" description="Allows you to enable the debug log. They contain very detailed information of everything the system does." indent="1">config.crash.debugLevel</item>
-		<item level="2" text="Include international data *" description="Enable this option to add international language and country load information detected during system boot to the debug log file." indent="1">config.crash.debugInternational</item>
-		<item level="2" text="Include MultiBoot data *" description="Enable this option to add MultiBoot information detected during system boot to the debug log file." indent="1">config.crash.debugMultiBoot</item>
-		<item level="2" text="Include keyboard data" description="Enable this option to add keyboard key map data to the debug log file." indent="1">config.crash.debugKeyboards</item>
-		<item level="2" text="Include remote control data" description="Enable this option to add remote control data to the debug log file." indent="1">config.crash.debugRemoteControls</item>
-		<item level="2" text="Include action map data" description="Enable this option to add action map / remote control mapping data to the debug log file." indent="1">config.crash.debugActionMaps</item>
-		<item level="2" text="Include screen load data" description="Enable this option to add screen names and resolution data to the debug log file." indent="1">config.crash.debugScreens</item>
-		<item level="2" text="Include opkg output data" description="Enable this option to add opkg output data to the debug log file." indent="1">config.crash.debugOpkg</item>
-		<item level="2" text="Include timer data" description="Enable this option to add timer debugging data to the debug log file." indent="1">config.crash.debugTimers</item>
-		<item level="2" text="Include seek data" description="Enable this option to add seek/time shift debugging data to the debug log file." indent="1">config.crash.debugSeek</item>
-		<item level="2" text="Include EPG data" description="Enable this option to add extra EPG data to the debug log file." indent="1">config.crash.debugEPG</item>
-		<item level="2" text="Include DAB+ data" description="Enable this option to add detailed DAB+ receiver, packet, MOT and SPI information to the debug log file." restart="gui" indent="1">config.crash.debugDAB</item>
-		<item level="2" text="Include DVB scan data" description="Enable this option to add extra DVB scan data to the debug log file." restart="gui" indent="1">config.crash.debugDVBScan</item>
-		<item level="2" text="Include DVB timesync data" description="Enable this option to add extra DVB time sync data to the debug log file." restart="gui" indent="1">config.crash.debugDVBTime</item>
-		<item level="2" text="Include DVB details" description="Enable this option to add extra DVB details to the debug log file." restart="gui" indent="1">config.crash.debugDVB</item>
-		<item level="2" text="Include teletext details" description="Enable this option to add extra teletext details to the debug log file." restart="gui" indent="1">config.crash.debugTeletext</item>
-		<item level="2" text="Include storage device data" description="Enable this option to add storage device information detected during system boot and hot plug events to the debug log file." indent="1">config.crash.debugStorage</item>
-		<item level="2" text="Include bouquet DB data" description="Enable this option to add bouquet database information to the debug log file." restart="gui" indent="1">config.crash.debugDVBDB</item>
-		<item level="2" text="Include text encoding data" description="Enable this option to add text encoding information to the debug log file." restart="gui" indent="1">config.crash.debugTextEncoding</item>
-		<item level="2" text="Include network data" description="Enable this option to add network information to the debug log file." restart="gui" indent="1">config.crash.debugNetwork</item>
-		<item level="2" text="Include SEC/DiSEqC data" description="Enable this option to add verbose SEC/DiSEqC debug data to the debug log file." indent="1">config.crash.debugSec</item>
-		<item level="2" text="Log Retention And Access" />
-		<item level="2" text="Limit debug log size (MB)" description="Allows you to set the maximum size of the Debug log size (MB). When that size is reached, a new file will be created." indent="1">config.crash.debugloglimit</item>
-		<item level="2" text="Show Log Manager in Extension Menu" description="Allows you to show/hide Log Manager in the Extension Menu screen (BLUE button)." indent="1">config.logmanager.showinextensions</item>
-		<item level="2" text="Maximum no of days" description="Logs older then the set no of days will be deleted." indent="1">config.crash.daysloglimit</item>
-		<item level="2" text="Maximum space used (MB)" description="If logs are using the set maximum space used the eldest will be deleted." indent="1">config.crash.sizeloglimit</item>
+		<item level="2" text="Handle Python crashes" description="When enabled, try to prevent restarts for recoverable software errors so as to maintain the availability of the receiver." indent="1">config.crash.bsodpython</item>
+		<item level="2" text="Number of crashes to show and log" description="Select the number of Python crashes that will show the crash screen and write a crash log. Later crashes are hidden until the restart limit has been reached. If 'Never' is selected the first crash will still be logged." requires="config.crash.bsodpython" indent="1">config.crash.bsodhide</item>
+		<item level="2" text="Restart GUI after x crashes" description="Select the number of crashes for which a recovery will be attempted before a GUI restart is forced. If 'Never' is selected a GUI restart will be forced after 100 crashes." requires="config.crash.bsodpython" indent="1">config.crash.bsodmax</item>
 		<item level="2" text="Advanced Diagnostics" />
-		<item level="2" text="Crash at skin error for debug reasons" description="Select 'No' to only write a log message to the debug log file." indent="1">config.crash.skin_error_crash</item>
-		<item level="2" text="Log python stack trace on spinner" description="Set to yes for debugging the root cause of a spinner." indent="1">config.crash.pystackonspinner</item>
-		<item level="2" text="Debug log time format *" description="This sets the prefix for each line in the debug log. The 'Boot time' is the number of seconds since your %s %s was last booted." indent="1">config.crash.debugTimeFormat</item>
-		<item level="2" text="Enable GStreamer debug log *" description="Allows you to enable the GStreamer debug log. They contain very detailed information of everything the GStreamer system does." indent="1">config.crash.gstdebug</item>
+		<item level="2" text="Log python stack trace on spinner" description="When enabled, extra information will be added to the log file to try and explain the reason why the spinner is being displayed." indent="1">config.crash.pystackonspinner</item>
+		<item level="2" text="Enable GStreamer debug log" description="When enabled, GStreamer debug log files will be created. GStreamer log files contain detailed information documenting most of the GStreamer actions and functions. These logs can assist the developers to find and fix issues in GStreamer." restart="gui" indent="1">config.crash.gstdebug</item>
 		<if conditional="config.crash.gstdebug.value">
-			<item level="2" text="GStreamer debug log category *" description="Only log debug information of GStreamer category. * means all categories." indent="1">config.crash.gstdebugcategory</item>
-			<item level="2" text="GStreamer debug log level *" description="Detail of GStreamer log." indent="1">config.crash.gstdebuglevel</item>
+			<item level="2" text="GStreamer debug log category" description="Select the GStreamer categories to be logged." restart="gui" indent="2">config.crash.gstdebugcategory</item>
+			<item level="2" text="GStreamer debug log level" description="Select the level of detail to be added to the GStreamer log files." restart="gui" indent="2">config.crash.gstdebuglevel</item>
 		</if>
-		<item level="2" text="Enable GStreamer pipeline graphs *" description="Allows you to enable the GStreamer pipeline graphs. These are .dot files that describe the topology of your pipeline, along with the caps negotiated in each link." indent="1">config.crash.gstdot</item>
-		<item level="2" text="Enable core dumps *" description="Core dumps are helpful for developers in case of a FATAL SIGNAL crash in the C++ code. Typical core dump size is 110 MB so adjust maximum space used and choose proper location." indent="1">config.crash.coredump</item>
+		<item level="2" text="Enable GStreamer pipeline graphs" description="When enabled, GStreamer pipeline graph files will be created for software decoded media files. These are '.dot' files that describe the topology of the media playback pipeline, along with the capabilities negotiated in each link." restart="gui" indent="1">config.crash.gstdot</item>
+		<item level="2" text="Enable core dumps" description="When enabled, core dump files will be created. Core dumps are helpful for developers in case of a FATAL SIGNAL crash in the C++ code. Core dump files can be large so adjust the log space quota and select an appropriate log file location." restart="gui" indent="1">config.crash.coredump</item>
 	</setup>
 	<setup key="MovieSelection" title="Movie Selection Settings" showOpenWebif="yes">
 		<item level="0" text="Trash And Deletion" />
@@ -1012,6 +1050,10 @@
 			<item level="0" text="Margin after recording" description="When nonzero, a recording will stop the nominated period after the ending time indicated in the EPG.">self.timerMarginAfter</item>
 		</if>
 		<item level="0" text="Channel / Service" description="Select the channel or service to be used for this timer.">self.timerService</item>
+		<if conditional="self.timerType.value != 'zap' and not self.timerFallback.value">
+			<item level="0" text="Adjust times to EPG" description="Follow changes to the EPG start and end times, keeping the recording margins. Missing EPG data or timer conflicts leave the times unchanged." conditional="not self.timer.dontSave and not self.timer.vpsplugin_enabled and (self.timer.eit is not None or self.timerRepeat.value == 'repeated')">self.timerAutoAdjust</item>
+			<item level="0" text="Allow duplicate recordings" description="When disabled, skip recordings already indexed by E2MDB with the same title and descriptions. If the database is unavailable or the match is uncertain, record normally." conditional="self.timerDatabaseAvailable">self.timerAllowDuplicate</item>
+		</if>
 		<if conditional="self.timerType.value != 'zap'">
 			<item level="0" text="Recording type" description="'Unscramble &amp; record ECM' gives the option to unscramble afterwards if unscrambling on recording failed. 'Don't unscramble, record ECM' save a scramble recording that can be unscrambled on playback. 'Normal' means unscramble the recording and don't record ECM.">self.timerRecordingType</item>
 			<item level="2" text="Recording location" description="Select where the recording should be saved.">self.timerLocation</item>
@@ -1059,7 +1101,8 @@
 			<item level="0" text="Scan region" description="Limit a DAB+ USB scan to the frequency blocks defined for this region in the 'dab.xml' file." indent="1">config.dab.rtlsdr.region</item>
 			<item level="0" text="Automatic gain" description="Let the tuner select its RF gain automatically." indent="1">config.dab.rtlsdr.automaticGain</item>
 			<item level="0" text="RF gain" description="Position in the tuner's supported gain range. The back end selects the closest gain step." conditional="not config.dab.rtlsdr.automaticGain.value" indent="1">config.dab.rtlsdr.gain</item>
-			<item level="0" text="Frequency correction offset" description="Adjust the tuner oscillator offset to refine the DAB+ signal reception." indent="1">config.dab.rtlsdr.ppm</item>
+			<item level="0" text="Automatic frequency correction" description="Learn the USB tuner's frequency offset from a stable DAB+ signal and apply it the next time the tuner starts. Disable this to use a manual offset." indent="1">config.dab.rtlsdr.automaticPPM</item>
+			<item level="0" text="Frequency correction offset" description="Adjust the tuner oscillator offset to refine the DAB+ signal reception." conditional="not config.dab.rtlsdr.automaticPPM.value" indent="1">config.dab.rtlsdr.ppm</item>
 		</if>
 	</setup>
 	<setup key="Satellite" title="Satellite Dish Settings">
@@ -1165,10 +1208,12 @@
 		<!-- This is just a placeholder, the 'specialfeatures' menu is currently disabled. -->
 	</setup>
 	<setup key="SoftCSA" title="SoftCSA Settings">
-		<item level="0" text="Decoder release strategy" description="How to release the hardware decoder when switching to software descrambling. 'Quick' releases immediately (faster zapping). 'Normal' performs clean shutdown first (more stable on some boxes). 'Aggressive' performs a full descrambler reset between encrypted channels." restart="gui">config.softcsa.decoderRelease</item>
-		<item level="0" text="Sync mode" description="Select how the descrambled data stream is processed. 'Automatic' uses asynchronous writes (lower CPU usage) with automatic fallback to synchronous if kernel AIO is not supported. 'Synchronous' forces blocking writes (stable, most compatible)." restart="gui">config.softcsa.syncMode</item>
-		<item level="2" text="Decoder start timeout" description="Maximum time to wait for the first descrambling key (CW) before starting the decoder. 'Disabled' starts the decoder immediately without waiting." restart="gui">config.softcsa.waitForDataTimeout</item>
-		<item level="2" text="Decoder start delay" description="Select the delay to buffer descrambled data before starting playback. This can reduce AC3 audio dropouts by ensuring enough data is available when the decoder starts. Higher values are more stable but increase channel switch time." restart="gui">config.softcsa.bufferTime</item>
+		<item level="0" text="Enable dmxcsa" description="When enabled, turn on the software descrambling of CSA-ALT services. Takes effect with the next channel switch.">config.softcsa.enabled</item>
+		<if conditional="config.softcsa.enabled.value">
+			<item level="1" text="CW delay compensation" description="Delays playback so that late descrambling keys (CWs) do not cause dropouts. 'Automatic' increases the delay when needed; a fixed value sets the starting point. Applies from the next channel change.">config.softcsa.playbackDelay</item>
+			<item level="2" text="Decoder start delay" description="Select the delay to buffer descrambled data before starting playback. This can reduce AC3 audio dropouts by ensuring enough data is available when the decoder starts. Higher values are more stable but increase channel switch time.">config.softcsa.bufferTime</item>
+			<item level="1" text="Show CW notifications" description="Shows a short message on screen when a descrambling key (CW) arrives too late or does not open the channel. The details are always written to the debug log.">config.softcsa.notifications</item>
+		</if>
 	</setup>
 	<setup key="StreamRelay" title="Stream Relay Settings">
 		<item level="2" text="Stream Relay URL" description="IP address of the Stream Relay server used to descramble services that can only be decrypted via Stream Relay.">config.misc.softcam_streamrelay_url</item>
@@ -1209,17 +1254,6 @@
 		<item level="2" text="Set fps for external subtitles" description="Can be used for different fps between external subtitles and video." indent="1">config.subtitles.pango_subtitles_fps</item>
 		<item level="2" text="HI-cleanup for external subtitles" description="Remove texts for the hearing impaired from external subtitles (instrumental music or environmental sounds, e.g., when a doorbell rings or a gun shot is heard)." indent="1">config.subtitles.pango_subtitle_removehi</item>
 		<item level="2" text="Automatically turn on external subtitles" description="When enabled, external subtitles will be always turned on for playback movie." indent="1">config.subtitles.pango_autoturnon</item>
-	</setup>
-	<setup key="Time" title="Time Settings" showOpenWebif="1">
-		<item level="0" text="Time zone area" description="Select your time zone area or region.">config.timezone.area</item>
-		<item level="0" text="Time zone" description="Select the time zone within the area or region.">config.timezone.val</item>
-		<item level="0" text="Sync time using" description="Synchronize system time using transponder or Internet.">config.misc.SyncTimeUsing</item>
-		<if conditional="config.misc.SyncTimeUsing.value == '1'">
-			<item level="0" text="NTP server" description="Configure your NTP server.">config.misc.NTPserver</item>
-			<item level="0" text="Sync NTP every" description="Setup network time synchronization interval.">config.misc.useNTPminutes</item>
-		</if>
-		<item level="0" text="Date style" description="Choose the display formatting style for dates. 'D'/'DD' is the date and 'M'/'MM' is the month in digits. ('DD' and 'MM' have leading zeros for single digit values.) The screen display will be based on your choice but can be influenced by the skin." requires="config.usage.date.enabled">config.usage.date.dayfull</item>
-		<item level="0" text="Time style" description="Choose the display formatting style for times. 'H'/'HH' is the hour for a 24 hour clock, 'h'/'hh' is the hour for a 12 hour clock, 'mm' is the minutes and 'ss' is the seconds. ('HH' and 'hh' have leading zeros for single digit values.) The screen display will be based on your choice but can be influenced by the skin." requires="config.usage.time.enabled">config.usage.time.long</item>
 	</setup>
 	<setup key="Timeshift" title="Time Shift Settings" level="1" showOpenWebif="yes">
 		<item level="1" text="General Time Shift Behavior" />
@@ -1384,7 +1418,8 @@
 		<item level="2" text="Show VCR SCART on main menu" description="When enabled, the VCR SCART option will be shown on the main menu." requires="ScartSwitch" indent="1">config.usage.show_vcr_scart</item>
 		<item level="0" text="Toast fade" description="Select the speed of the fade-in and fade-out of toast messages." indent="1">config.misc.toastFade</item>
 		<item level="2" text="Spinner Position" description="Set the top left location of the busy spinner. The coordinates are scaled such that the top left is at (0,0) and the bottom right is at (1260,700). Note that the position is the top left of the spinner and not the centre of the spinner." indent="1">config.misc.spinnerPosition</item>
-		<item level="2" text="Spinner color" description="Select the color of the built-in busy spinner. Custom PNG spinners keep their own colors." conditional="config.usage.show_spinner.value" indent="1">config.misc.spinnerColor</item>
+		<item level="2" text="Use an integrated spinner with color" description="Use an integrated spinner with color.">config.misc.use_fallback_spinner</item>
+		<item level="2" text="Spinner color" description="Select the color of the built-in busy spinner.">config.misc.spinnerColor</item>
 	</setup>
 	<setup key="Video" title="Video Settings">
 		<!-- VideoSetup in Screens/VideoMode.py prepends the dynamic items. -->

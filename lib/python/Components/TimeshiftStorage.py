@@ -5,9 +5,9 @@ registry and the export's progress counters; it never polls a remote file.
 """
 
 from errno import EEXIST, ENOTEMPTY
-from functools import wraps
+from functools import lru_cache, wraps
 from json import JSONDecodeError, dump, dumps, load
-from os import O_CREAT, O_EXCL, O_RDONLY, O_WRONLY, W_OK, X_OK, access, close, fdopen, fstat, fsync, link, listdir, makedirs, mkdir, open as openFile, rename, replace, rmdir, stat, supports_dir_fd, unlink
+from os import O_CREAT, O_EXCL, O_RDONLY, O_WRONLY, W_OK, X_OK, access, close, fdopen, fstat, fsync, link, listdir, makedirs, mkdir, open as openFile, readlink, rename, replace, rmdir, stat, supports_dir_fd, unlink
 from os.path import basename, dirname, join, normpath, realpath
 from re import fullmatch
 from stat import S_ISDIR, S_ISREG
@@ -49,13 +49,36 @@ class TimeshiftStorage:
 		return metadata
 
 	@staticmethod
+	@lru_cache(maxsize=1)
+	def isDiskStorage(device):
+		from os import major, minor  # Linux device numbers; portable test adapters need no sysfs.
+		# Only used for the running root device, whose bus cannot change while E2 runs.
+		try:
+			path = realpath(join("/sys/dev/block", f"{major(device)}:{minor(device)}"), strict=True)
+			while path.startswith("/sys/devices/"):
+				try:
+					subsystem = basename(readlink(join(path, "subsystem")))
+				except OSError:
+					subsystem = ""
+				if subsystem == "mmc":
+					with open(join(path, "type"), encoding="ascii") as typeFile:
+						return typeFile.read().strip() in ("SD", "SDcombo")
+				if subsystem in ("usb", "ata_port", "ide", "nvme"):
+					return True
+				path = dirname(path)
+		except OSError:
+			pass
+		return False
+
+	@staticmethod
 	def storageMount(descriptor, path):
 		"""Reject fallback flash/RAM paths; mutations themselves remain fd-relative."""
 		status = fstat(descriptor)
 		current = stat(path, follow_symlinks=False)
 		if (current.st_dev, current.st_ino) != (status.st_dev, status.st_ino):
 			raise OSError(f"Time shift storage directory changed: {path}")
-		if status.st_dev == stat("/").st_dev:
+		# USB/SD multiboot can share the root filesystem with a separate data mount.
+		if status.st_dev == stat("/").st_dev and not TimeshiftStorage.isDiskStorage(status.st_dev):
 			raise OSError(f"Time shift storage is on the root filesystem: {path}")
 		with open("/proc/self/mountinfo", encoding="utf-8") as mountsFile:
 			mounts = []
@@ -557,6 +580,7 @@ class TimeshiftBuffer:
 		self.deletionParts = None
 		self.directory = None
 		self.pendingWrites = 0
+		self.eventWrite = None
 		self.sidecarsReady = Event()
 		self.sidecarsReady.set()
 
@@ -616,7 +640,11 @@ class TimeshiftRegistry:
 		name = f"{basename(entry.path)}.eit"
 		with directory.open(name, "wb" if directory.exists(name) else "xb") as eventFile:
 			# The native EIT writer reopens this pinned inode, not a NAS pathname.
-			return saveEvent(join("/proc/self/fd", str(eventFile.fileno())), *arguments)
+			result = saveEvent(join("/proc/self/fd", str(eventFile.fileno())), *arguments)
+		if result:
+			# The event is optional. A cache miss and a native write error both return -1, see the EPG cache log.
+			print(f"[TimeshiftStorage] No event information saved for '{entry.path}', the event is not cached or could not be written.")
+			directory.unlink(name)
 
 	def register(self, identifier, path, metadata):
 		with self.lock:
@@ -686,13 +714,17 @@ class TimeshiftRegistry:
 			metadata = {}
 			storageDirectory = self.getDirectory(dirname(path))
 			try:
+				status = storageDirectory.stat(basename(path))
+			except FileNotFoundError:
+				continue
+			if not S_ISREG(status.st_mode):
+				print(f"[Timeshift] Ignoring non-file buffer candidate '{path}'.")
+				continue
+			try:
 				with storageDirectory.open(f"{basename(path)}.meta", "r", encoding="utf-8") as source:
 					metadata = parseTimeshiftMetadata(source.read())
 			except (FileNotFoundError, ValueError, KeyError):
-				try:
-					metadata["begin"] = storageDirectory.stat(basename(path)).st_mtime
-				except FileNotFoundError:
-					continue
+				metadata["begin"] = status.st_mtime
 			entry = TimeshiftBuffer(path, metadata)
 			try:
 				self.capture(entry)

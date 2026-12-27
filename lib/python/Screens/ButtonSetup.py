@@ -1,5 +1,6 @@
 from os import listdir
 from os.path import isdir, isfile
+from sys import modules
 
 from enigma import eActionMap, eServiceReference
 
@@ -168,6 +169,17 @@ for button in BUTTON_SETUP_KEYS:
 	setattr(config.misc.ButtonSetup, button[1], ConfigText(default=button[2]))
 
 
+def _getYouTubeTVLauncher():
+	# Inspect the loaded plugin without importing Chromium while building the hotkey list.
+	plugin = modules.get("Plugins.Extensions.Chromium.plugin")
+	if plugin is not None and isPluginInstalled("Chromium"):
+		for name in ("vod2", "start_youtubetv_main"):
+			launcher = getattr(plugin, name, None)
+			if callable(launcher):
+				return launcher
+	return None
+
+
 def getButtonSetupFunctions():
 	textSetup = _("Setup")
 	textEPG = _("EPG")
@@ -268,7 +280,7 @@ def getButtonSetupFunctions():
 	# ButtonSetupFunctions.append((_("Network Settings"), "Module/Screens.NetworkSetup/NetworkAdapterSelection", textSetup))
 	ButtonSetupFunctions.append((_("Network menu"), "Infobar/showNetworkMenu", textSetup))
 	ButtonSetupFunctions.append((_("Plugin Browser"), "Module/Screens.PluginBrowser/PluginBrowser", textSetup))
-	ButtonSetupFunctions.append((_("Channel Info"), "Module/Screens.Information/ServiceInformation", textSetup))
+	ButtonSetupFunctions.append((_("Channel Info"), "Module/Screens.Information/InformationService", textSetup))
 	ButtonSetupFunctions.append((_("SkinSelection"), "Module/Screens.SkinSelection/SkinSelection", textSetup))
 	ButtonSetupFunctions.append((_("RecordTimer"), "Module/Screens.Timers/RecordTimerOverview", textSetup))
 	ButtonSetupFunctions.append((_("Open AutoTimer"), "Infobar/openAutoTimerList", textSetup))
@@ -310,7 +322,7 @@ def getButtonSetupFunctions():
 		ButtonSetupFunctions.append((_("Kodi MediaCenter"), "Kodi/", textPlugins))
 	if isPluginInstalled("BluetoothSetup"):
 		ButtonSetupFunctions.append((_("Bluetooth Setup"), "Bluetooth/", textPlugins))
-	if isPluginInstalled("Chromium"):
+	if _getYouTubeTVLauncher():
 		ButtonSetupFunctions.append((_("Youtube TV"), "YoutubeTV/", textPlugins))
 	ButtonSetupFunctions.append((_("Reload Skin"), "ReloadSkin/", textSetup))
 	return ButtonSetupFunctions
@@ -659,6 +671,10 @@ class InfoBarButtonSetup():
 				else:
 					return 0
 			elif selected[0] == "Module":
+				# A deep standby hotkey behaves like the power key.
+				if selected[1:] == ["Screens.Standby", "TryQuitMainloop", "1"] and "deepstandby" in globalActionMap.actions:
+					globalActionMap.actions["deepstandby"]()
+					return
 				try:
 					exec(f"from {selected[1]} import {selected[2]}\nself.session.open({','.join(selected[2:])})")
 				except Exception as err:
@@ -720,9 +736,9 @@ class InfoBarButtonSetup():
 					from Plugins.SystemPlugins.BluetoothSetup.plugin import BluetoothSetup
 					self.session.open(BluetoothSetup)
 			elif selected[0] == "YoutubeTV":
-				if isPluginInstalled("Chromium"):
-					from Plugins.Extensions.Chromium.plugin import start_youtubetv_main
-					start_youtubetv_main(self.session)
+				launcher = _getYouTubeTVLauncher()
+				if launcher:
+					launcher(self.session)
 			elif selected[0] == "ReloadSkin":
 				from Screens.ChannelSelection import ChannelSelection
 				from skin import reloadSkins

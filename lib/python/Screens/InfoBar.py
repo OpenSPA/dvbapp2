@@ -5,6 +5,8 @@ from os.path import splitext
 
 from enigma import eProfileWrite
 
+from skin import EMERGENCY_SKIN, findSkinScreen
+
 # workaround for required config entry dependencies.
 import Screens.MovieSelection
 from Components.PluginComponent import plugins
@@ -103,6 +105,7 @@ class InfoBar(InfoBarBase, InfoBarShowHide,
 		# self.helpList.append((self["actions"], "InfobarActions", [("showMovies", _("Open Movie Selection"))]))
 		# self.helpList.append((self["actions"], "InfobarActions", [("showRadio", _("Open Radio bouquet selection"))]))
 		self.__event_tracker = ServiceEventTracker(screen=self, eventmap={
+			enigma.iPlayableService.evStart: self.updateInfoBarSkin,
 			enigma.iPlayableService.evUpdatedEventInfo: self.__eventInfoChanged,
 			enigma.iPlayableService.evUpdateTags: self.__eventInfoChanged
 		})
@@ -122,12 +125,15 @@ class InfoBar(InfoBarBase, InfoBarShowHide,
 		self.onShow.append(self.doButtonsCheck)
 
 	def updateInfoBarSkin(self):
-		showInfoBarLite = config.usage.show_infobar_lite.value
-		if self.showInfoBarLite != showInfoBarLite:
-			self.showInfoBarLite = showInfoBarLite
-			self.skinName = ["InfoBarLite", "InfoBar"] if showInfoBarLite else "InfoBar"
-			# Rebuild on return from setup, before the components are activated.
-			self.reloadSkin()
+		self.showInfoBarLite = config.usage.show_infobar_lite.value
+		skinName = ["InfoBarLite", "InfoBar"] if self.showInfoBarLite else "InfoBar"
+		reference = self.session.nav.getCurrentlyPlayingServiceReference()
+		if reference and reference.type == enigma.eServiceReference.idServiceDAB and config.skin.primary_skin.value == EMERGENCY_SKIN and findSkinScreen("InfoBarDAB"):
+			skinName = "InfoBarDAB"
+		if self.skinName != skinName:
+			self.skinName = skinName
+			if self.instance is not None:
+				self.reloadSkin()
 
 	def showMenu(self):
 		self.onShown.remove(self.showMenu)
@@ -190,7 +196,7 @@ class InfoBar(InfoBarBase, InfoBarShowHide,
 			self.servicelist.showFavourites()
 
 	def showTvButton(self):
-		if boxtype.startswith('gb') or boxtype in ('classm', 'genius', 'evo', 'galaxym6', 'sf8008', 'sf8008m', 'sx988', 'ip8', 'og2ott4k', 'og2s4k', 'sfx6008'):
+		if boxtype.startswith('gb') or boxtype in ('classm', 'genius', 'evo', 'galaxym6', 'gtcombo', 'gtxcombo', 'amlx3sd', 'amlx4sd', 'amlgxlsd', 'sf8008', 'sf8008m', 'sx988', 'ip8', 'og2ott4k', 'og2s4k', 'sfx6008'):
 			self.toogleTvRadio()
 		elif boxtype in ('uniboxhd1', 'uniboxhd2', 'uniboxhd3', 'sezam5000hd', 'mbtwin'):
 			self.showMovies()
@@ -223,8 +229,7 @@ class InfoBar(InfoBarBase, InfoBarShowHide,
 			else:
 				self.showRadioChannelList(True)
 		else:
-			self.rds_display.hide()  # in InfoBarRdsDecoder
-			from Screens.ChannelSelection import ChannelSelectionRadio
+			from Screens.ChannelSelection import ChannelSelectionRadio  # Avoid a circular import during InfoBar initialization.
 			self.session.openWithCallback(self.ChannelSelectionRadioClosed, ChannelSelectionRadio, self)
 
 	def toogleTvRadio(self):
@@ -236,7 +241,6 @@ class InfoBar(InfoBarBase, InfoBarShowHide,
 			self.showRadio()
 
 	def ChannelSelectionRadioClosed(self, *arg):
-		self.rds_display.show()  # in InfoBarRdsDecoder
 		self.radioTV = 0
 		self.doShow()
 
@@ -434,24 +438,13 @@ def setAudioTrack(service):
 		else:
 			audiolang = syslang
 			caudiolang = False
+		# Without a match keep the track chosen by the service (saved, preferred or default track).
 		useAc3 = config.autolanguage.audio_defaultac3.value
 		if useAc3:
-			matchedAc3 = tryAudioTrack(tracks, audiolang, caudiolang, trackList, seltrack, useAc3)
-			if matchedAc3:
-				return
-			matchedMpeg = tryAudioTrack(tracks, audiolang, caudiolang, trackList, seltrack, False)
-			if matchedMpeg:
-				return
-			tracks.selectTrack(0)    # fallback to track 1(0)
-			return
+			if not tryAudioTrack(tracks, audiolang, caudiolang, trackList, seltrack, useAc3):
+				tryAudioTrack(tracks, audiolang, caudiolang, trackList, seltrack, False)
 		else:
-			matchedMpeg = tryAudioTrack(tracks, audiolang, caudiolang, trackList, seltrack, False)
-			if matchedMpeg:
-				return
-			matchedAc3 = tryAudioTrack(tracks, audiolang, caudiolang, trackList, seltrack, useAc3)
-			if matchedAc3:
-				return
-			tracks.selectTrack(0)    # fallback to track 1(0)
+			tryAudioTrack(tracks, audiolang, caudiolang, trackList, seltrack, False)
 	except Exception as e:
 		print("[MoviePlayer] audioTrack exception:\n" + str(e))
 

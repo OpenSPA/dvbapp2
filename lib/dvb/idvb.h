@@ -732,7 +732,7 @@ public:
 	eRdWrLock m_lock;
 
 			/* backend */
-	enum { evtSeek, evtSkipmode, evtSpanChanged };
+	enum { evtSeek, evtSkipmode, evtSpanChanged, evtFilePause };
 	RESULT connectEvent(const sigc::slot<void(int)> &event, ePtr<eConnection> &connection);
 
 	std::list<std::pair<pts_t,pts_t> > m_spans;	/* begin, end */
@@ -741,6 +741,17 @@ public:
 	sigc::signal<void(int)> m_event;
 	ePtr<iDVBDemux> m_decoding_demux;
 	ePtr<iTSMPEGDecoder> m_decoder;
+#ifdef GTX_DVB_AV
+	bool filePaused = false;
+	void setFilePaused(bool paused)
+	{
+		if (filePaused != paused)
+		{
+			filePaused = paused;
+			m_event(evtFilePause);
+		}
+	}
+#endif
 };
 
 class iDVBPVRChannel: public iDVBChannel
@@ -769,6 +780,7 @@ public:
 	 * Default no-op — only used by RAM timeshift where the normal
 	 * cue-sheet seek path (through tstools) is not available. */
 	virtual void forceSourcePosition(off_t /*offset*/) {}
+	virtual RESULT seekSourcePosition(off_t /*offset*/) { return -1; }
 
 		/* skipping must be done with a cue sheet */
 };
@@ -783,7 +795,7 @@ class iDVBDemux: public iObject
 public:
 	virtual RESULT createSectionReader(eMainloop *context, ePtr<iDVBSectionReader> &reader)=0;
 	virtual RESULT createPESReader(eMainloop *context, ePtr<iDVBPESReader> &reader)=0;
-	virtual RESULT createTSRecorder(ePtr<iDVBTSRecorder> &recorder, unsigned int packetsize = 188, bool streaming=false, bool sync_mode=false, bool is_streaming_output=false)=0;
+	virtual RESULT createTSRecorder(ePtr<iDVBTSRecorder> &recorder, unsigned int packetsize = 188, bool streaming=false)=0;
 	virtual RESULT getMPEGDecoder(ePtr<iTSMPEGDecoder> &reader, int index = 0)=0;
 	virtual RESULT getSTC(pts_t &pts, int num=0)=0;
 	virtual RESULT getCADemuxID(uint8_t &id)=0;
@@ -898,6 +910,9 @@ public:
 	virtual int getVideoFrameRate() = 0;
 	virtual int getVideoAspect() = 0;
 	virtual int getVideoGamma() = 0;
+#if defined(GTX_DVB_AV) && !defined(DREAMNEXTGEN)
+	virtual void setUserPauseActive(bool /*paused*/) {}
+#endif
 };
 
 #endif //SWIG

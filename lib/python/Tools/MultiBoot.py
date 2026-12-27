@@ -98,7 +98,10 @@ class MultiBootClass():
 				print(f"MultiBoot] Unable to interpret dual boot file '{DUAL_BOOT_FILE}' data!  ({err})")
 		else:
 			self.bootSlot, self.bootCode = self.loadCurrentSlotAndBootCodes()
-		if exists(DREAM_BOOT_FILE):
+		sharedKernel = self.bootSlot and any("kernelpolicy=slot1" in x.split() for x in self.bootSlots.get(self.bootSlot, {}).get("cmdline", {}).values())
+		if exists(DREAM_BOOT_FILE) and sharedKernel:
+			self.updateDreamBootSection(self.bootSlot)
+		elif exists(DREAM_BOOT_FILE):
 			runningRoot = None
 			for token in fileReadLine("/proc/cmdline", default="", source=MODULE_NAME).split():
 				if token.startswith("root="):
@@ -201,6 +204,17 @@ class MultiBootClass():
 
 	def getDreamBootSectionIndex(self, slotCode):
 		# Match by root partition (or 'recovery' for slotCode R) — section order is not fixed.
+		slot = self.bootSlots.get(slotCode, {})
+		rootSubDir = slot.get("rootsubdir")
+		commands = slot.get("cmdline", {}).values()
+		if rootSubDir and any("kernelpolicy=slot1" in x.split() for x in commands):
+			# Shared-root systems keep the same bootconfig.txt format as Dream.
+			rootArgs = {x for line in commands for x in line.split() if x.startswith("root=")}
+			for sectionIndex, command in self._iterDreamBootSections():
+				args = command[4:].split()
+				if f"rootsubdir={rootSubDir}" in args and rootArgs.intersection(args):
+					return sectionIndex
+			return None
 		isRecovery = slotCode == "R"
 		targetPart = None
 		if not isRecovery:
@@ -253,7 +267,19 @@ class MultiBootClass():
 				fd.writelines(out)
 
 	def loadBootDevice(self):
-		bootDeviceList = BOOT_DEVICE_LIST_VUPLUS if fileHas("/proc/cmdline", "kexec=1") else BOOT_DEVICE_LIST
+		bootDeviceList = BOOT_DEVICE_LIST
+		if fileHas("/proc/cmdline", "kexec=1"):
+			bootDeviceList = BOOT_DEVICE_LIST_VUPLUS
+		elif (model := fileReadLine("/proc/stb/info/model", default="", source=MODULE_NAME)) in ("gtcombo", "gtxcombo", "amlx3sd", "amlx4sd", "amlgxlsd"):
+			if model == "gtcombo" and not fileHas("/proc/cmdline", "gtx.emmc=1"):
+				return None, None  # The standalone C20 SD image has no internal slots.
+			bootOptions = "/dev/block/by-name/bootoptions"
+			bootDeviceList = (bootOptions, *(x for x in bootDeviceList if x != bootOptions))
+		elif model in ("wetekplay2", "wetekhub"):
+			# The SD card and the eMMC can both carry STARTUP files. Take the boot partition (p1) of the disk with the running root first.
+			bootDevice = self.getWetekBootDevice()
+			if bootDevice:
+				bootDeviceList = (bootDevice, *(x for x in bootDeviceList if x != bootDevice))
 		for device in bootDeviceList:
 			bootDevice = None
 			startupCmdLine = None
@@ -274,6 +300,14 @@ class MultiBootClass():
 				print(f"[MultiBoot] Startup command line '{startupCmdLine}'.")
 				break
 		return bootDevice, startupCmdLine
+
+	def getWetekBootDevice(self):  # Returns None on failure.
+		for token in fileReadLine("/proc/cmdline", default="", source=MODULE_NAME).split():
+			if token.startswith("root=UUID="):
+				device = self.getUUIDtoDevice(token[5:])
+				match = search(r"^(/dev/mmcblk\d+)p\d+$", device or "")
+				return f"{match.group(1)}p1" if match else None
+		return None
 
 	def loadBootSlots(self):
 		def saveKernel(bootSlots, slotCode, kernel):
@@ -602,21 +636,6 @@ class MultiBootClass():
 			versionFile = join(imageDir, "etc/image-version")
 			if isfile(infoFile):
 				info = self.readSlotInfo(infoFile)
-				compileDate = str(info.get("compiledate"))
-				revision = info.get("imgrevision")
-				revision = f".{revision:03d}" if info.get("distro") == "openvix" and isinstance(revision, int) else f" {revision}"
-				revision = "" if revision.strip() == compileDate else revision
-				compileDate = f"{compileDate[0:4]}-{compileDate[4:6]}-{compileDate[6:8]}"
-				###### OPENSPA [morser] Add openspa beta data extraction ###############
-				if info.get("distro","").lower() == "openspa":
-					revision = ".%s" % info.get("imgrevision") if isinstance(info.get("imgrevision"),str) else revision
-					dev = info.get("feedsurl")
-					if "beta" in dev:
-						revision += " BETA"
-					if "oea" in dev:
-						revision += " OEA"
-				####################################################################
-				info = self.readSlotInfo(infoFile)
 				name = self._formatSlotName(info)
 				self.imageList[self.slotCode]["detection"] = "Found an enigma information file"
 				self.imageList[self.slotCode]["imagename"] = name
@@ -746,6 +765,15 @@ class MultiBootClass():
 			revision = "" if revision.strip() == compileDate else revision
 		else:
 			revision = ""
+		###### OPENSPA [morser] Add openspa beta data extraction ###############
+		if info.get("distro","").lower() == "openspa":
+			revision = ".%s" % info.get("imgrevision") if isinstance(info.get("imgrevision"),str) else revision
+			dev = info.get("feedsurl")
+			if "beta" in dev:
+				revision += " BETA"
+			if "oea" in dev:
+				revision += " OEA"
+		####################################################################
 		if len(compileDate) == 8 and compileDate.isdigit():
 			compileDate = f"{compileDate[0:4]}-{compileDate[4:6]}-{compileDate[6:8]}"
 		else:
