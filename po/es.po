@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 20:19+0100\n"
+"POT-Creation-Date: 2026-12-28 22:54+0100\n"
 "PO-Revision-Date: 2026-10-24 21:10+0200\n"
 "Last-Translator: OpenSPA <openspateam@gmail.com>\n"
 "Language-Team: Spanish\n"
@@ -1544,6 +1544,9 @@ msgstr "Añadir canales a esta lista?"
 msgid "Add slots"
 msgstr "Añadir slots"
 
+msgid "Add Sub-Bouquet"
+msgstr "Añadir Sub-Bouquet"
+
 msgid "Add the current directory as a bookmark"
 msgstr "Añadir el directorio actual como favorito"
 
@@ -2164,6 +2167,9 @@ msgstr "¿Estás seguro que quiere eliminar los canales de cable?"
 
 msgid "Are you sure to remove all terrestrial services?"
 msgstr "¿Estás seguro que quiere eliminar todos los canales terrestres?"
+
+msgid "Are you sure to remove this bouquet and all its sub-bouquets?"
+msgstr "¿Seguro que deseas eliminar este bouquet y todos sus sub-bouquets?"
 
 msgid "Are you sure to remove this entry?"
 msgstr "¿Seguro que quiere eliminar esta entrada?"
@@ -2930,14 +2936,11 @@ msgstr "lista negra"
 msgid "Blank screen"
 msgstr "Pantalla en blanco"
 
-msgid "Blink the display while recording"
-msgstr "Parpadeo de la pantalla durante la grabación"
-
-msgid "Blink the entire front panel display during recordings. This does not affect the REC symbol or the clock separator."
-msgstr "Parpadea toda la pantalla del panel frontal durante las grabaciones. Esto no afecta al símbolo REC ni al separador del reloj."
-
 msgid "Blink the power LED while recording"
 msgstr "Hacer parpadear el LED de encendido durante la grabación"
+
+msgid "Blinking Display"
+msgstr "Pantalla parpadeante"
 
 msgid "Blinking REC"
 msgstr "Parpadeo de REC"
@@ -6432,6 +6435,12 @@ msgstr "Desactivar animaciones"
 msgid "Disable background scanning"
 msgstr "Deshabilitar la búsqueda en segundo plano"
 
+msgid "Disable Broadcast EIT for This Provider"
+msgstr "Desactivar EIT de emisión para este proveedor"
+
+msgid "Disable Broadcast EIT for This Service"
+msgstr "Desactivar EIT de emisión para este servicio"
+
 msgid "Disable Chkroot"
 msgstr "Deshabilitar Chkroot"
 
@@ -7459,6 +7468,12 @@ msgstr "Habilitar el símbolo de grabación parpadeando en el display LCD."
 
 msgid "Enable Bouquet Edit"
 msgstr "Habilitar edición de listas"
+
+msgid "Enable Broadcast EIT for This Provider"
+msgstr "Activar EIT de emisión para este proveedor"
+
+msgid "Enable Broadcast EIT for This Service"
+msgstr "Activar EIT de emisión para este servicio"
 
 msgid "Enable BT audio"
 msgstr "Habilitar audio BT"
@@ -12931,6 +12946,9 @@ msgstr "Mover el cursor de texto al ultimo carácter"
 msgid "Move these directories/files?"
 msgstr "Mover estos directorios/archivos?"
 
+msgid "Move To Bouquet"
+msgstr "Mover a Bouquet"
+
 msgid "Move to first item / screen"
 msgstr "Ir al primer elemento/pantalla"
 
@@ -13125,6 +13143,9 @@ msgstr "Moviendo archivos"
 
 msgid "Moving rotor and tuning DAB+ satellite feed..."
 msgstr "Movimiento del motor y sintonización de la señal satelital DAB+..."
+
+msgid "Moving the bouquet failed!"
+msgstr "¡Error al mover el bouquet!"
 
 msgid "Moving to position"
 msgstr "Moviendo a posición"
@@ -15406,6 +15427,9 @@ msgstr "Introduce el nombre del directorio nuevo:"
 msgid "Please enter a name for the new marker"
 msgstr "Pon un nombre para el nuevo marcador"
 
+msgid "Please enter a name for the new sub-bouquet"
+msgstr "Introduce un nombre para el nuevo sub-bouquet"
+
 msgid "Please enter a new filename, the extension may not be changed:"
 msgstr "Por favor, introduzca un nuevo nombre de archivo, la extensión no puede ser cambiada:"
 
@@ -17213,6 +17237,12 @@ msgstr "Eliminando tabla de particiones"
 msgid "Removing Service"
 msgstr "Desinstalando servicio"
 
+msgid "Removing the bouquet failed!"
+msgstr "¡Error al eliminar el bouquet!"
+
+msgid "Removing the bouquet files failed!"
+msgstr "¡Error al eliminar los archivos del bouquet!"
+
 msgid "Rename"
 msgstr "Renombrar"
 
@@ -18094,6 +18124,9 @@ msgstr "Redes Wi-Fi guardadas"
 
 msgid "Saving EPG Cache..."
 msgstr "Guardando caché EPG..."
+
+msgid "Saving the bouquet failed!"
+msgstr "¡Error al guardar el bouquet!"
 
 msgid "Saving time shift as movie now. This might take a while!"
 msgstr "Guardando timeshift como película. ¡Esto podría llevar un rato!"
@@ -25578,6 +25611,9 @@ msgstr "Utilice servidores ODoH"
 msgid "Use official channel numbering"
 msgstr "Usar la numeración oficial de canales"
 
+msgid "Use one connection for IPTV playback and recording"
+msgstr "Usar una sola conexión para reproducción y grabación de IPTV"
+
 msgid "Use only DNSSEC servers"
 msgstr "Utilice únicamente servidores DNSSEC"
 
@@ -26657,6 +26693,9 @@ msgstr "Cuando está habilitado, obtiene automáticamente la dirección IP, la m
 
 msgid "When enabled, opkg package manager output data will be added to the debug log file."
 msgstr "Cuando esta opción está habilitada, los datos de salida del gestor de paquetes opkg se añadirán al archivo de registro de depuración."
+
+msgid "When enabled, playback and recording of the same IPTV stream (service type 1) share one connection to the provider. Use this when your provider allows only one connection at a time."
+msgstr "Cuando está activado, la reproducción y la grabación del mismo stream IPTV (tipo de servicio 1) comparten una sola conexión con el proveedor. Úsalo cuando tu proveedor solo permita una conexión a la vez."
 
 msgid "When enabled, pressing '0' will zap you to the first channel in your first bouquet and delete your zap-history."
 msgstr "Cuando está habilitado, pulsar ‘0’ cambia de canal al primero del primer grupo y se borra el historial de zapping."

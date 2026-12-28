@@ -2167,8 +2167,8 @@ class SecondInfoBar(Screen):
 			"openSimilarList": (self.openSimilarList, _("Open Similar List Channel List")),
 		}, prio=-1, description=_("2nd InfoBar Actions"))
 		self.__event_tracker = ServiceEventTracker(screen=self, eventmap={
-			iPlayableService.evUpdatedEventInfo: self.getEvent,
-			iPlayableService.evUpdateTags: self.getEvent
+			iPlayableService.evUpdatedEventInfo: self.eventChanged,
+			iPlayableService.evUpdateTags: self.eventChanged
 		})
 		self.onShow.append(self.__Show)
 		self.onHide.append(self.__Hide)
@@ -2180,6 +2180,10 @@ class SecondInfoBar(Screen):
 	def pageDown(self):
 		self["epg_description"].pageDown()
 		self["FullDescription"].pageDown()
+
+	def eventChanged(self):
+		if self.shown and self.alreadyShown:  # A hidden screen fetches the event when it is shown.
+			self.getEvent()
 
 	def __Show(self):
 		if config.plisettings.ColouredButtons.value:
@@ -2225,6 +2229,13 @@ class SecondInfoBar(Screen):
 			else:
 				self["key_green"].setText(_("Add Timer"))
 			self.setEvent(self.event)
+		else:  # Without an event nothing of the last service may stay.
+			self.setTitle("")
+			self.cbFunc = None
+			self.event = None
+			self.currentService = None
+			self.isRecording = False
+			self["key_green"].setText("")
 
 	def getNowNext(self):
 		epglist = []
