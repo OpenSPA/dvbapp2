@@ -1651,15 +1651,18 @@ void eDVBServicePlay::updateEpgCacheNowNext()
 		if (!current || !ptr || current->getEventId() != ptr->getEventId())
 		{
 			update = true;
-			m_event_handler.inject(ptr, 0);
+			m_event_handler.inject(ptr, 0, false);
 			time_t next_time = ptr->getBeginTime() + ptr->getDuration();
 			if (eEPGCache::getInstance()->lookupEventTime(ref, next_time, ptr) >= 0)
 			{
 				next = ptr;
-				m_event_handler.inject(ptr, 1);
+				m_event_handler.inject(ptr, 1, false);
 			}
 		}
 	}
+
+	if (update)
+		gotNewEvent(0); // One notification for now and next together.
 
 	int refreshtime = 60;
 	if (!next)
@@ -1673,7 +1676,6 @@ void eDVBServicePlay::updateEpgCacheNowNext()
 		if (refreshtime <= 0 || refreshtime > 60) refreshtime = 60;
 	}
 	m_nownext_timer->startLongTimer(refreshtime);
-	if (update) m_event((iPlayableService*)this, evUpdatedEventInfo);
 }
 
 void eDVBServicePlay::dvbiSignalLost()
@@ -2228,7 +2230,11 @@ RESULT eDVBServicePlay::start()
 	}
 
 	m_first_program_info = 1;
-	ePtr<iTsSource> source = createTsSource(service, packetsize);
+	ePtr<iTsSource> source;
+	ePtr<eDVBResourceManager> res_mgr;
+	/* no source when the stream is already running, e.g. being recorded: tuneExt then shares that connection */
+	if (!eSettings::iptv_single_connection || type != eDVBServicePMTHandler::streamclient || scrambled || eDVBResourceManager::getInstance(res_mgr) || !res_mgr->findStreamChannel(service.path))
+		source = createTsSource(service, packetsize);
 	ret = m_service_handler.tuneExt(service, source, service.path.c_str(), m_cue, false, m_dvb_service, type, scrambled);
 
 	if (m_is_pvr)
@@ -2241,7 +2247,7 @@ RESULT eDVBServicePlay::start()
 		if (!event->parseFrom(filename, (service.getTransportStreamID().get()<<16)|service.getOriginalNetworkID().get(), service.getServiceID().get()))
 		{
 			ePtr<eServiceEvent> empty;
-			m_event_handler.inject(event, 0);
+			m_event_handler.inject(event, 0, false);
 			m_event_handler.inject(empty, 1);
 		}
 		m_event(this, evStart);
@@ -2306,6 +2312,13 @@ RESULT eDVBServicePlay::stop()
 
 	m_nownext_timer->stop();
 	m_event((iPlayableService*)this, evStopped);
+
+	// Whoever still holds this service must not keep its picture on the screen (and its
+	// decoder busy) while the next one plays.
+	m_video_event_connection = 0;
+	if (m_cue)
+		m_cue->setDecodingDemux(0, 0);
+	m_decoder = 0;
 	return 0;
 }
 
@@ -2319,6 +2332,10 @@ RESULT eDVBServicePlay::setTarget(int target, bool noaudio)
 			if (m_decoder && !m_noaudio)
 			{
 				m_noaudio = true;
+#ifdef GTX_DVB_AV
+				/* the display runs on the PCR: without it the picture stops while a plugin plays its own sound */
+				if (!m_have_video_pid)
+#endif
 				m_decoder->setSyncPCR(-1);
 				m_decoder->setAudioPID(-1, -1);
 				m_decoder->set();
@@ -2400,6 +2417,13 @@ RESULT eDVBServicePlay::setFastForward_internal(int ratio, bool final_seek)
 	{
 		skipmode = ratio;
 		ffratio = 1;
+#ifdef GTX_DVB_AV
+	/* the frame input has no fast forward of its own */
+	} else if (ratio > 1)
+	{
+		skipmode = ratio;
+		ffratio = 1;
+#endif
 	} else if (ratio > 0)
 	{
 		skipmode = 0;
@@ -2442,13 +2466,15 @@ RESULT eDVBServicePlay::setFastForward_internal(int ratio, bool final_seek)
 		if (m_cue)
 		{
 			long long _skipmode = skipmode;
-			if (!m_timeshift_active && (m_current_video_pid_type == eDVBServicePMTHandler::videoStream::vtH265_HEVC))
+#ifndef GTX_DVB_AV /* the pictures are timed by their PTS there */
+			if ((m_current_video_pid_type == eDVBServicePMTHandler::videoStream::vtH265_HEVC))
 			{
 				if (ratio < 0)
 					_skipmode = skipmode * 3;
 				else
 					_skipmode = skipmode * 4;
 			}
+#endif
 			m_cue->setSkipmode(_skipmode * 90000); /* convert to 90000 per second */
 		}
 	}
