@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA Enigma2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 20:19+0100\n"
+"POT-Creation-Date: 2026-12-28 22:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1395,6 +1395,9 @@ msgstr ""
 msgid "Add slots"
 msgstr ""
 
+msgid "Add Sub-Bouquet"
+msgstr ""
+
 msgid "Add the current directory as a bookmark"
 msgstr ""
 
@@ -1954,6 +1957,9 @@ msgid "Are you sure to remove all cable services?"
 msgstr ""
 
 msgid "Are you sure to remove all terrestrial services?"
+msgstr ""
+
+msgid "Are you sure to remove this bouquet and all its sub-bouquets?"
 msgstr ""
 
 msgid "Are you sure to remove this entry?"
@@ -2667,13 +2673,10 @@ msgstr ""
 msgid "Blank screen"
 msgstr ""
 
-msgid "Blink the display while recording"
-msgstr ""
-
-msgid "Blink the entire front panel display during recordings. This does not affect the REC symbol or the clock separator."
-msgstr ""
-
 msgid "Blink the power LED while recording"
+msgstr ""
+
+msgid "Blinking Display"
 msgstr ""
 
 msgid "Blinking REC"
@@ -5972,6 +5975,12 @@ msgstr ""
 msgid "Disable background scanning"
 msgstr ""
 
+msgid "Disable Broadcast EIT for This Provider"
+msgstr ""
+
+msgid "Disable Broadcast EIT for This Service"
+msgstr ""
+
 msgid "Disable Chkroot"
 msgstr ""
 
@@ -6901,6 +6910,12 @@ msgid "Enable blinking rec symbol on the LCD Display."
 msgstr ""
 
 msgid "Enable Bouquet Edit"
+msgstr ""
+
+msgid "Enable Broadcast EIT for This Provider"
+msgstr ""
+
+msgid "Enable Broadcast EIT for This Service"
 msgstr ""
 
 msgid "Enable BT audio"
@@ -11966,6 +11981,9 @@ msgstr ""
 msgid "Move these directories/files?"
 msgstr ""
 
+msgid "Move To Bouquet"
+msgstr ""
+
 msgid "Move to first item / screen"
 msgstr ""
 
@@ -12144,6 +12162,9 @@ msgid "Moving files"
 msgstr ""
 
 msgid "Moving rotor and tuning DAB+ satellite feed..."
+msgstr ""
+
+msgid "Moving the bouquet failed!"
 msgstr ""
 
 msgid "Moving to position"
@@ -14208,6 +14229,9 @@ msgstr ""
 msgid "Please enter a name for the new marker"
 msgstr ""
 
+msgid "Please enter a name for the new sub-bouquet"
+msgstr ""
+
 msgid "Please enter a new filename, the extension may not be changed:"
 msgstr ""
 
@@ -15820,6 +15844,12 @@ msgstr ""
 msgid "Removing Service"
 msgstr ""
 
+msgid "Removing the bouquet failed!"
+msgstr ""
+
+msgid "Removing the bouquet files failed!"
+msgstr ""
+
 msgid "Rename"
 msgstr ""
 
@@ -16604,6 +16634,9 @@ msgid "Saved Wi-Fi Networks"
 msgstr ""
 
 msgid "Saving EPG Cache..."
+msgstr ""
+
+msgid "Saving the bouquet failed!"
 msgstr ""
 
 msgid "Saving time shift files"
@@ -23470,6 +23503,9 @@ msgstr ""
 msgid "Use official channel numbering"
 msgstr ""
 
+msgid "Use one connection for IPTV playback and recording"
+msgstr ""
+
 msgid "Use only DNSSEC servers"
 msgstr ""
 
@@ -24460,6 +24496,9 @@ msgid "When enabled, obtain the IP address, subnet mask, gateway, and DNS settin
 msgstr ""
 
 msgid "When enabled, opkg package manager output data will be added to the debug log file."
+msgstr ""
+
+msgid "When enabled, playback and recording of the same IPTV stream (service type 1) share one connection to the provider. Use this when your provider allows only one connection at a time."
 msgstr ""
 
 msgid "When enabled, pressing '0' will zap you to the selected panic channel and delete your zap-history."
