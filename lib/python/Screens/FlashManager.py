@@ -786,9 +786,11 @@ class FlashImage(Screen):
 			print("[FlashManager] Unable to resume main graphics after ofgwrite!")
 
 	def flashImage(self):
-		if BoxInfo.getItem("model") in ("dm820", "dm7080") and not hasattr(self, "dreamKernelA"):
+		if not hasattr(self, "ofgwriteFeatures"):
 			def featuresDone(data, retVal, extraArgs):
-				self.dreamKernelA = retVal == 0 and "dream-kernel-a" in data.split()
+				self.ofgwriteFeatures = set(data.split()) if retVal == 0 else set()
+				if retVal:
+					print("[FlashManager] ofgwrite features unavailable; using legacy options.")
 				self.containerOFGWrite = None
 				self.flashImage()
 			self.containerOFGWrite = Console()
@@ -842,11 +844,11 @@ class FlashImage(Screen):
 				cmdArgs = ["-r%s" % mtdRootFS, "-a"]
 			elif BoxInfo.getItem("model") in ("dm820", "dm7080"):
 				if rootSubDir is None:
-					cmdArgs = ["-r"] if self.dreamKernelA else ["-rmmcblk0p1"]
+					cmdArgs = ["-r"] if "dream-kernel-a" in self.ofgwriteFeatures else ["-rmmcblk0p1"]
 				else:
 					cmdArgs = ["-r%s" % mtdRootFS, "-c%s" % currentSlot, "-m%s" % self.slotCode]
 				# Chkroot guests keep sharing A. Update it with the main internal image.
-				if self.dreamKernelA and (rootSubDir is None or (mtdRootFS == "mmcblk0p1" and rootSubDir == "linuxrootfs1")):
+				if "dream-kernel-a" in self.ofgwriteFeatures and (rootSubDir is None or (mtdRootFS == "mmcblk0p1" and rootSubDir == "linuxrootfs1")):
 					cmdArgs.append("-k")
 			elif MultiBoot.canMultiBoot() and self.slotCode not in ("R", "F"):  # Receiver with SD card MultiBoot if (rootSubDir) is None.
 				if BoxInfo.getItem("chkrootmb"):
@@ -864,6 +866,8 @@ class FlashImage(Screen):
 				Console().ePopen("umount /proc/cmdline")
 			else:  # Normal non MultiBoot receiver.
 				cmdArgs = ["-r", "-k"]
+			if "lang" in self.ofgwriteFeatures:
+				cmdArgs.append(f"--lang={config.misc.locale.value}")
 			if not self.lockGraphics():
 				self.session.openWithCallback(self.keyCancel, MessageBox, _("Error: Unable to lock the graphics system for flashing!"), type=MessageBox.TYPE_ERROR, windowTitle=self.getTitle())
 				return
