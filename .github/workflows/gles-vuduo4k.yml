@@ -45,9 +45,10 @@ jobs:
       - name: Prepare isolated build
         run: |
           [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$GITHUB_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
           make BB_NUMBER_THREADS=2 PARALLEL_MAKE=-j2 init
           {
-            echo 'ENIGMA2_URI = "git://github.com/norhap/dvbapp2;protocol=https;branch=gles"'
+            printf 'ENIGMA2_URI = "git://github.com/%s;protocol=https;branch=gles"\n' "$GITHUB_REPOSITORY"
             printf 'SRCREV:pn-enigma2 = "%s"\n' "$GITHUB_SHA"
             printf 'ENABLE_E2EGL = "%s"\n' "$ENABLE_E2EGL"
           } >> builds/openspa/release/vuuno4kse/conf/local.conf
@@ -61,7 +62,7 @@ jobs:
           bitbake -e enigma2 > "$RUNNER_TEMP/enigma2.env"
           grep -Fx "SRCREV=\"$GITHUB_SHA\"" "$RUNNER_TEMP/enigma2.env"
           grep '^SRC_URI=' "$RUNNER_TEMP/enigma2.env" | \
-            grep -E 'git://github[.]com/norhap/dvbapp2;protocol=https;branch=gles([; "[:space:]]|$)'
+            grep -F "git://github.com/$GITHUB_REPOSITORY;protocol=https;branch=gles"
           grep -E '^(export )?MACHINE="vuuno4kse"$' "$RUNNER_TEMP/enigma2.env"
           grep -E '^(export )?MACHINEBUILD="vuuno4kse"$' "$RUNNER_TEMP/enigma2.env"
           grep -Fx "ENABLE_E2EGL=\"$ENABLE_E2EGL\"" "$RUNNER_TEMP/enigma2.env"

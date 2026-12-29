@@ -47,17 +47,10 @@ jobs:
         sudo apt-get install libgif-dev
         sudo apt-get install libcurl4-openssl-dev
 
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
       with:
         fetch-depth: 0  # Shallow clones should be disabled for a better relevancy of analysis
 
-    - name: Install sonar-scanner and build-wrapper
-        uses: SonarSource/sonarcloud-github-c-cpp@v2
-
-    - uses: actions/setup-python@v4
-        with:
-        python-version: '3.12'
-          
     - name: Build enigma2 dependencies
       env:
         CC: "gcc-13"
@@ -89,48 +82,48 @@ jobs:
         sudo make install
         popd
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
 
-      - name: Install Build Wrapper
-        uses: SonarSource/sonarqube-scan-action/install-build-wrapper@v6
+    - name: Install Build Wrapper
+      uses: SonarSource/sonarqube-scan-action/install-build-wrapper@v6
 
-      - name: Run Build Wrapper
-        env:
-          CC: gcc-14
-          CXX: g++-14
-        run: |
-          sed -i 's/include lib main data po tools/include lib main tools/g' Makefile.am
-          autoreconf -i
+    - name: Run Build Wrapper
+      env:
+        CC: gcc-14
+        CXX: g++-14
+      run: |
+        sed -i 's/include lib main data po tools/include lib main tools/g' Makefile.am
+        autoreconf -i
 
-          export LIBS="-L/usr/lib/x86_64-linux-gnu -lpython3.13"
-          export CPPFLAGS="-I/usr/include/python3.13"
+        export LIBS="-L/usr/lib/x86_64-linux-gnu -lpython3.13"
+        export CPPFLAGS="-I/usr/include/python3.13"
 
-          ./configure \
-            PYTHON=python3.13 \
-            --with-libsdl=no \
-            --with-boxtype=nobox \
-            --enable-dependency-tracking \
-            ac_cv_prog_c_openmp=-fopenmp \
-            --with-gstversion=1.0 \
-            --with-textlcd
+        ./configure \
+          PYTHON=python3.13 \
+          --with-libsdl=no \
+          --with-boxtype=nobox \
+          --enable-dependency-tracking \
+          ac_cv_prog_c_openmp=-fopenmp \
+          --with-gstversion=1.0 \
+          --with-textlcd
 
-          build-wrapper-linux-x86-64 \
-            --out-dir "${BUILD_WRAPPER_OUT_DIR}" \
-            make
+        build-wrapper-linux-x86-64 \
+          --out-dir "${BUILD_WRAPPER_OUT_DIR}" \
+          make
 
-      - name: SonarCloud Scan
-        uses: SonarSource/sonarqube-scan-action@v6
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          args: >
-            --define sonar.cfamily.compile-commands=${{ env.BUILD_WRAPPER_OUT_DIR }}/compile_commands.json
-            -Dsonar.verbose=true
-            ${{ github.event_name == 'pull_request_target' &&
-                format('-Dsonar.pullrequest.key={0} -Dsonar.pullrequest.branch={1} -Dsonar.pullrequest.base={2}',
-                github.event.pull_request.number,
-                github.event.pull_request.head.ref,
-                github.event.pull_request.base.ref) || '' }}
+    - name: SonarCloud Scan
+      uses: SonarSource/sonarqube-scan-action@v6
+      env:
+        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      with:
+        args: >
+          --define sonar.cfamily.compile-commands=${{ env.BUILD_WRAPPER_OUT_DIR }}/compile_commands.json
+          -Dsonar.verbose=true
+          ${{ github.event_name == 'pull_request_target' &&
+              format('-Dsonar.pullrequest.key={0} -Dsonar.pullrequest.branch={1} -Dsonar.pullrequest.base={2}',
+              github.event.pull_request.number,
+              github.event.pull_request.head.ref,
+              github.event.pull_request.base.ref) || '' }}
