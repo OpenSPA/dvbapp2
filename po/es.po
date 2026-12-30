@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 22:54+0100\n"
+"POT-Creation-Date: 2026-12-30 17:36+0100\n"
 "PO-Revision-Date: 2026-10-24 21:10+0200\n"
 "Last-Translator: OpenSPA <openspateam@gmail.com>\n"
 "Language-Team: Spanish\n"
@@ -1518,7 +1518,7 @@ msgid "Add RecordTimer"
 msgstr "Añadir temporizador de grabación"
 
 msgid "Add Service"
-msgstr "Añadir canal"
+msgstr "Añadir Canal"
 
 msgid "Add service"
 msgstr "Añadir canal"
@@ -1870,6 +1870,9 @@ msgstr "Permitir grabaciones duplicadas"
 
 msgid "Allow guest access"
 msgstr "Permitir el acceso a los invitados"
+
+msgid "Allow NTLMv1 authentication"
+msgstr "Permitir autenticación NTLMv1"
 
 msgid "Allow quit movie player with exit"
 msgstr "Permitir salir del reproductor con exit"
@@ -3526,6 +3529,9 @@ msgstr "No se puede determinar el límite en el %s ..., ¡abortando!"
 
 msgid "Cannot find any signal ..., aborting!"
 msgstr "No se puede encontrar ninguna señal..., ¡abortando!"
+
+msgid "Cannot open '%s' as UTF-8 text."
+msgstr "No se puede abrir '%s' como texto UTF-8."
 
 msgid "Capacity"
 msgstr "Capacidad"
@@ -10592,9 +10598,6 @@ msgstr "Inaccesible"
 msgid "Inactive"
 msgstr "Inactivo"
 
-msgid "inactive"
-msgstr "inactivo"
-
 msgid "Inadyn"
 msgstr "Inadyn"
 
@@ -11062,6 +11065,9 @@ msgstr "Inválido"
 
 msgid "Invalid Help Page"
 msgstr "Página de ayuda no válida"
+
+msgid "Invalid JSON response from WebIF. Status information may be out of date."
+msgstr "Respuesta JSON no válida del WebIF. La información de estado puede estar desactualizada."
 
 msgid "Invalid location!"
 msgstr "¡Ubicación incorrecta!"
@@ -26556,6 +26562,9 @@ msgstr "Cuando está habilitada, permite la conexión a puntos de acceso que no 
 msgid "When enabled, allow each storage device detected to be automatically exported as a Samba share."
 msgstr "Cuando esté habilitado, permita que cada dispositivo de almacenamiento detectado se exporte automáticamente como un recurso compartido de Samba."
 
+msgid "When enabled, allow Samba logins from old devices or Windows systems that still use NTLMv1. Not recommended: NTLMv1 is insecure and can expose your receiver and network to attackers. Only enable this as a last resort if login fails with the correct password."
+msgstr "Cuando está activado, permite el inicio de sesión de Samba desde dispositivos antiguos o sistemas de Windows que aún utilizan NTLMv1. No se recomienda: NTLMv1 no es seguro y puede exponer tu receptor y red a atacantes. Solo actívalo como último recurso si el inicio de sesión falla con la contraseña correcta."
+
 msgid "When enabled, allow Samba network access without a password."
 msgstr "Cuando está habilitada, permite el acceso a la red Samba sin contraseña."
 
@@ -27382,6 +27391,9 @@ msgstr "Tu receptor puede usar un rango de búsqueda optimizado SCPC. Consulta e
 
 msgid "Your receiver can use tone amplitude. Consult your receiver's manual for more information."
 msgstr "Tu receptor puede usar amplitud de tono. Consulte el manual de su receptor para obtener más información."
+
+msgid "Your receiver does not have an Internet connection"
+msgstr "Tu receptor no tiene conexión a Internet"
 
 msgid "Your Receiver has a Software problem detected. Since the last reboot it has occurred %d times.\n"
 msgstr "Tu receptor tiene un problema de software. Ha ocurrido %d veces desde el último reinicio.\n"
