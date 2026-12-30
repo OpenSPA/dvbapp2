@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: OpenSPA Enigma2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 22:54+0100\n"
+"POT-Creation-Date: 2026-12-30 17:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1368,10 +1368,10 @@ msgstr ""
 msgid "Add RecordTimer"
 msgstr ""
 
-msgid "Add service"
+msgid "Add Service"
 msgstr ""
 
-msgid "Add Service"
+msgid "Add service"
 msgstr ""
 
 msgid "Add service names"
@@ -1681,6 +1681,9 @@ msgid "Allow duplicate recordings"
 msgstr ""
 
 msgid "Allow guest access"
+msgstr ""
+
+msgid "Allow NTLMv1 authentication"
 msgstr ""
 
 msgid "Allow quit movie player with exit"
@@ -3251,6 +3254,9 @@ msgid "Cannot determine %s limit ..., aborting!"
 msgstr ""
 
 msgid "Cannot find any signal ..., aborting!"
+msgstr ""
+
+msgid "Cannot open '%s' as UTF-8 text."
 msgstr ""
 
 msgid "Capacity unit range"
@@ -9835,9 +9841,6 @@ msgstr ""
 msgid "Inactive"
 msgstr ""
 
-msgid "inactive"
-msgstr ""
-
 msgid "Inadyn"
 msgstr ""
 
@@ -10246,6 +10249,9 @@ msgid "Invalid"
 msgstr ""
 
 msgid "Invalid Help Page"
+msgstr ""
+
+msgid "Invalid JSON response from WebIF. Status information may be out of date."
 msgstr ""
 
 msgid "Invalid location!"
@@ -24375,6 +24381,9 @@ msgstr ""
 msgid "When enabled, allow each storage device detected to be automatically exported as a Samba share."
 msgstr ""
 
+msgid "When enabled, allow Samba logins from old devices or Windows systems that still use NTLMv1. Not recommended: NTLMv1 is insecure and can expose your receiver and network to attackers. Only enable this as a last resort if login fails with the correct password."
+msgstr ""
+
 msgid "When enabled, allow Samba network access without a password."
 msgstr ""
 
@@ -25091,6 +25100,9 @@ msgid "Your receiver can use SCPC optimized search range. Consult your receiver'
 msgstr ""
 
 msgid "Your receiver can use tone amplitude. Consult your receiver's manual for more information."
+msgstr ""
+
+msgid "Your receiver does not have an Internet connection"
 msgstr ""
 
 msgid "Your Receiver has a Software problem detected. Since the last reboot it has occurred %d times.\n"

@@ -234,7 +234,7 @@ class LcdPicon(Renderer):
 		self.loadingPicon = self.requestedPicon
 		pngname = self.loadingPicon[0]
 		# 101 forces RGB for 16-bit displays.
-		self.PicLoad.setPara((self.piconsize[0], self.piconsize[1], 0, 0, 1, 101, "#FF000000"))
+		self.PicLoad.setPara((self.piconsize[0], self.piconsize[1], 1, 1, 1, 101, "#FF000000"))
 		if self.PicLoad.startDecode(pngname):
 			print(f"[LcdPicon] Unable to start decoding '{pngname}'.")
 			self.loadingPicon = None
