@@ -50,5 +50,8 @@ doxy/
 *.bin
 *.patch
 /.vs
+.vscode
+path/
+tests/
 .claude
 __pycache__
