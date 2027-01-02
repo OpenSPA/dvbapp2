@@ -204,6 +204,8 @@ class Session:
 		except RuntimeError as err:
 			print(err)
 		self.pushCurrent()
+		if self.in_exec:  # OpenSPA [norhap] pushCurrent only skips when there is no current dialog, so no exec is really running.
+			self.in_exec = False
 		if config.crash.bsodpython.value:
 			try:
 				dialog = self.current_dialog = self.instantiateDialog(screen, *arguments, **kwargs)
@@ -230,7 +232,9 @@ class Session:
 		# a short time), thus triggering the onExec, which opens the
 		# dialog again, closing the loop.
 		if not screen == self.current_dialog:
-			raise AssertionError("[StartEnigma] Error: Attempt to close non-current screen!")
+			# OpenSPA [norhap] A timer or action of a dialog hidden under another one can still fire. Ignore it instead of crashing.
+			print("[StartEnigma] Warning: Ignored close of non-current screen %s" % str(type(screen)))
+			return
 		self.current_dialog.returnValue = retVal
 		self.delay_timer.start(0, 1)
 		self.execEnd()
